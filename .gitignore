@@ -1,0 +1,17 @@
+# build output (recreate with: node build.mjs)
+dist/
+
+# dependencies (none today, but just in case)
+node_modules/
+
+# logs and OS junk
+*.log
+.DS_Store
+Thumbs.db
+
+# WebStorm / JetBrains per-user files
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/usage.statistics.xml
+.idea/shelf/
+.idea/dictionaries/

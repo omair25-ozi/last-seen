@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Last Seen</title>
+  <meta name="description" content="Last Seen: the enemy vanished into the fog. Click where it is now. A 70-second daily prediction challenge.">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23060a11'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%235cc8ff' stroke-width='5' stroke-dasharray='18 7'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23ff9e3d'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-mode="attract">
+  <canvas id="view" aria-label="Radar map. Click where you think the enemy is."></canvas>
+
+  <header id="hud" class="hud" hidden>
+    <div class="hud-l">
+      <div class="brand">LAST SEEN</div>
+      <div class="hud-round"><span id="hud-round">1</span><small>/10</small></div>
+      <div class="hud-title" id="hud-title"></div>
+    </div>
+    <div class="hud-c"><div id="hud-prompt" class="prompt" aria-live="polite"></div></div>
+    <div class="hud-r">
+      <div id="hud-streak" class="streak"></div>
+      <div class="score"><small>SCORE</small><span id="hud-score">0</span></div>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden>
+    <div class="b-round" id="b-round"></div>
+    <div class="b-title" id="b-title"></div>
+    <div class="b-hint" id="b-hint"></div>
+  </div>
+
+  <section id="attract" class="overlay attract" hidden>
+    <div class="attract-card">
+      <div class="kicker">TACTICAL RADAR · DAILY CHALLENGE</div>
+      <h1 class="logo">LAST <span>SEEN</span></h1>
+      <p class="tagline">It vanished into the fog. Where is it <em>now</em>?</p>
+      <div class="cta" data-action="play" role="button" tabindex="0">CLICK TO PLAY</div>
+      <ul class="how">
+        <li><b>1</b>Watch it move. A dot drops every tick.</li>
+        <li><b>2</b>It goes dark. The ring shows how many ticks it keeps moving.</li>
+        <li><b>3</b>Click where it will be when the ring closes.</li>
+      </ul>
+      <div class="meta" id="attract-meta"></div>
+    </div>
+    <aside class="attract-board">
+      <div class="panel-h">LEADERBOARD</div>
+      <div class="tabs"><button type="button" data-action="tab" data-tab="day">TODAY</button><button type="button" data-action="tab" data-tab="all">ALL-TIME</button></div>
+      <ol id="attract-list" class="lb"></ol>
+    </aside>
+  </section>
+
+  <section id="results" class="overlay results" hidden>
+    <div class="res-main">
+      <div class="res-kicker">RUN COMPLETE</div>
+      <div class="res-score" id="res-score">0</div>
+      <div class="res-rank"><span id="res-rank"></span><span id="res-pos"></span></div>
+      <div class="scorecard" id="res-card"></div>
+      <div class="res-stats" id="res-stats"></div>
+      <div class="insight"><div class="insight-k">YOUR INSIGHT</div><p id="res-insight"></p></div>
+    </div>
+    <div class="res-side">
+      <div id="entry" class="entry">
+        <div class="entry-k">ENTER YOUR INITIALS</div>
+        <div class="slots" id="slots"><span></span><span></span><span></span></div>
+        <div class="entry-err" id="entry-err" aria-live="polite"></div>
+        <div class="keys" id="keys"></div>
+        <div class="entry-actions">
+          <button type="button" data-action="back" aria-label="Delete letter">⌫</button>
+          <button type="button" data-action="ok" class="primary">SAVE</button>
+          <button type="button" data-action="skip" class="ghost">SKIP</button>
+        </div>
+      </div>
+      <div id="board-panel" class="board-panel" hidden>
+        <div class="tabs"><button type="button" data-action="tab" data-tab="day">TODAY</button><button type="button" data-action="tab" data-tab="all">ALL-TIME</button></div>
+        <ol id="res-list" class="lb"></ol>
+        <button type="button" class="play-again primary" data-action="play">PLAY AGAIN</button>
+        <div class="idle" id="res-idle"></div>
+      </div>
+    </div>
+  </section>
+
+  <nav id="corner" class="corner" aria-label="Settings">
+    <button type="button" data-action="mute" id="btn-mute" title="Sound on/off (M)">SOUND ON</button>
+    <button type="button" data-action="motion" id="btn-motion" title="Reduced motion (R)">MOTION: FULL</button>
+    <button type="button" data-action="fullscreen" title="Fullscreen (F)">FULLSCREEN</button>
+    <button type="button" data-action="board" title="Open the live leaderboard for a second monitor (B)">2ND SCREEN</button>
+  </nav>
+
+  <main id="board" class="board" hidden>
+    <header class="board-head">
+      <div class="brand">LAST <span>SEEN</span></div>
+      <div class="board-sub" id="board-sub"></div>
+      <div class="board-live" id="board-live"></div>
+    </header>
+    <section class="board-lists">
+      <div class="board-col"><h2 id="board-day-h">TODAY</h2><ol id="board-day" class="lb"></ol></div>
+      <div class="board-col"><h2>ALL-TIME</h2><ol id="board-all" class="lb"></ol></div>
+    </section>
+    <section class="board-crowd">
+      <div class="crowd-head"><h2 id="crowd-title">CROWD READ</h2><div id="crowd-stats"></div></div>
+      <div class="crowd-canvas-wrap"><canvas id="crowd" aria-label="Where players clicked compared with the true position"></canvas></div>
+      <div class="crowd-legend">
+        <span><i class="dot-blue">●</i> where players clicked</span>
+        <span><i class="dot-orange">- - -</i> where it really went</span>
+        <span><i class="dot-yellow">◎</i> latest click</span>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

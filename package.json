@@ -1,0 +1,17 @@
+{
+  "name": "last-seen",
+  "version": "1.0.0",
+  "description": "Last Seen: a fast fog-of-war prediction mini game. Click where the enemy is now.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "author": "Mohammed Omair",
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\"",
+    "build": "node build.mjs",
+    "serve": "node serve.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
