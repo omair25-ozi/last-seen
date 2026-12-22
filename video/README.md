@@ -51,7 +51,7 @@ Scores inside the game pictures are whatever that run scored.
 
 Put these in `stills/` (.png or .jpg) and run the script again. Until then each is a dark card with "WebStorm still to add".
 
-- `webstorm-project`: the project open in WebStorm
+- ~~`webstorm-project`~~ done 22 Dec: a 2x crop of the real WebStorm screenshot (project tree, branch, Junie's changed files)
 - `webstorm-commit-v3.2`: the Git log with Junie's commit f2fc938
 - `webstorm-decisions`: DECISIONS.md open in WebStorm
 
