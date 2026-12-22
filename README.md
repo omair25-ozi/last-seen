@@ -32,7 +32,7 @@ it is YOUR TURN. Any click skips the demo, and PLAY AGAIN leaves it out. A first
 
 **Difficulty**
 
-One click anywhere on the title screen starts NORMAL. Two buttons below start EASY or PRO instead.
+One click anywhere on the title screen starts NORMAL. Two buttons under CLICK TO PLAY start EASY or PRO instead.
 
 | | EASY | NORMAL | PRO |
 |---|---|---|---|
@@ -156,7 +156,7 @@ npm run package                 # release/web/index.html and release/last-seen-w
 | `src/leaderboard.js` | Local leaderboard, day stats, bad-word filter, storage caps, optional pro benchmark |
 | `src/sync.js`, `src/board.js` | Messages between windows; the second screen |
 | `src/render.js`, `src/art.js`, `src/cardfx.js` | Scenes and effects; the painted art; confetti on the card |
-| `src/callout.js` | Finds the place for 3-2-1 and SHOOT NOW! where they do not cover the smoke |
+| `src/callout.js` | Finds the place for 3-2-1, SHOOT NOW! and the result words where they cover neither the smoke nor the truth |
 | `src/audio.js`, `src/music.js` | WebAudio sounds and mixer; the music loop |
 | `src/operator-hooks.js` | What booth staff can trigger, and the keyboard shortcuts |
 | `src/recorder.js` | Clip recorder |

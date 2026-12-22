@@ -1,5 +1,69 @@
 # Build log
 
+## v3.1.1 design fixes: 22 Dec 2026
+
+v3.1.1 changes made with Claude Code (Claude Opus 5.6) in a terminal outside WebStorm (started from the Claude desktop app), from task
+file 08, in the worktree `last-seen-t08` on the branch `v3.1-design`. Junie and JetBrains Air made none of these changes.
+
+### What changed
+
+- **Title screen:** the attract footage plays in its own framed window on the left. CLICK TO PLAY (two lines, letters 128 px instead of 98),
+  EASY / PRO and PRO TOP 3 stand beside it, TODAY'S TOP 5 below. The canvas outside the window stands still and is darker. The only thing
+  that moves out there is the pulse of CLICK TO PLAY. The enemy in the footage is drawn at 56 % of its old size.
+- **Result words:** `src/callout.js` now places all of them. TOO EARLY, BAITED and TOO LATE stand where SHOOT NOW! would, off the cloud, the
+  marker, the running enemy and (BAITED) the decoy. HEADSHOT, HIT, CLOSE and MISS stand as near to the enemy as they can without
+  covering it, the hidden path, the shot or the marker. The points and the streak follow the same rule. SHOOT NOW! has not moved: same place in all 5,400 reads.
+- **Card:** title 128 px (was 78), score 128 px (was 50). Everything else on that screen is 100 px or less; the initials on the card went
+  from 112 to 60 px and moved to the bottom line. The replay picture is unchanged and sits 10 px higher. No new texts.
+- Nothing in the game logic was touched (`smoke`, `session`, `bots`, `results`, `levels`, `config`, `demo`, `rng`, `app`).
+
+### Before and after
+
+| | v3.1 | v3.1.1 |
+|---|---:|---:|
+| Bots: 200 runs x 4 bots x 3 levels, 600 PRO BOT lines, all reads | - | identical (same SHA-256 over every report) |
+| TOO EARLY on the smoke | 4,237 of 5,400 reads | 0 |
+| BAITED on the smoke | 1,083 of 1,200 | 0 |
+| TOO LATE where the smoke was | 4,154 of 5,400 | 0 |
+| HEADSHOT / HIT / CLOSE / MISS on the enemy or its path | 661 of 1,800 / 187 / 244 / 292 of 1,200 each | 0 |
+| Pixels that change outside the window, 40 frames over 30 s | not measured | 0 at 1920x1080, 1366x768 and 1280x1024 |
+| `dist/last-seen.html` | 215.8 KB | 222.4 KB (web zip 70.3 KB) |
+
+"On the smoke" means on the part of the cloud the player has to search. TOO EARLY and TOO LATE get smaller when there is little room: 150 px
+normally, 100 px at the least.
+
+### Speed at 1920x1080, real time (headless Chrome 159, integrated AMD Radeon, 144 Hz, one full first run each, taken in turns)
+
+**The 120 fps goal is not proven for this version.** The owner's own Chrome was using 60 to 90 % of the same graphics chip for most of the
+session, and v3.1 did not reach 120 fps in the reads either. Read these as a comparison, not as what the game can do.
+
+| | Title | Demo | Wave 1 | Wave 2 | Wave 3 | Card |
+|---|---:|---:|---:|---:|---:|---:|
+| v3.1 | 90, 86 fps | 105, 106 | 98, 108 | 98, 108 | 103, 110 | 133, 137 |
+| v3.1.1 | 104, 112 fps | 113, 104 | 103, 108 | 110, 110 | 108, 107 | 137, 138 |
+
+Title screen alone, without the first 3 s, three tries each: v3.1 91, 92, 92 fps; v3.1.1 121, 120, 120 fps. The still part of the screen is
+painted once and copied. Both versions still have single pauses there while words are painted ahead (v3.1 up to 0.62 s, v3.1.1 up to 0.40 s).
+An earlier set of four runs, before the still part was painted once and with the chip just as busy, gave 71 to 132 fps for v3.1 and 76 to 132 for v3.1.1.
+
+### Tests: 87 of 87 pass (Node 24, Windows 11)
+
+New in `tests/polish.test.js`: the three smoke words and the four timed words over 5,400 reads each, title layout (no overlap, nothing cut), card
+sizes. Node soak: 500 sessions, 8.6 MB heap at the end. Browser soak, 60 sessions (`?autobot=60`): 0 errors, heap 1.8 to 3 MB, slowest second
+30 fps (busy graphics chip, see above).
+
+Screenshots looked at: title at 1920x1080, 1366x768 and 1280x1024, footage in the window, every result word, ghost demo, card at 1920x1080 and
+1280x720, card with the longest texts and a three-digit rank, DEBUG MODE title and card, title with reduced motion.
+
+### Not checked, and known
+
+- 120+ fps on an idle graphics chip. Measure again with other programs closed.
+- No real person has seen this version. "Reads in one second from 3 m" was judged from screenshots, not at a booth.
+- On a 5:4 monitor nothing overlaps or is cut, but the picture is still 16:9, with plain floor above and below.
+- In the window the smoke can look nearly white where the glow adds up, more than in the game.
+- The clip recorder and the second screen were not run with this version. No second monitor.
+- The soak chart and numbers in `docs/` and the README are still the ones of v3.
+
 ## v3.1 polish: 22 Dec 2026
 
 v3.1 changes made with Claude Code (Claude Opus 5.6) in a terminal outside WebStorm (started from the Claude desktop app), from task file
