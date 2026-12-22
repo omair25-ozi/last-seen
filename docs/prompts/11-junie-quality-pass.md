@@ -29,7 +29,18 @@ described in BUILD_LOG "v3.1.1").
   initials are saved or skipped, then the initials. Keep crash-safe saving: the score must still be stored at once.
   Add a test.
 
-## 5. Tests and build
+## 5. Operator panel fixes (found by Claude's browser test, 22 Dec)
+All panel buttons were tested in Chrome on v3.3 and work (sound, 6/9 reads, skin, save benchmark, record clip,
+open board window, export CSV, clear today; no errors). Small fixes:
+- CLEAR TODAY'S BOARD: the "CLICK AGAIN TO CLEAR TODAY" label stays after the 5-second window ends, so a later click
+  only re-arms while the label still says "click again". Reset the label when the window ends.
+- The three number boxes (timing, read, score) have no label for screen readers: add labels (`<label for>` or
+  `aria-label`).
+- EXPORT CSV: the `title` column holds the inner code (`trigger`) instead of the title the player saw, and the time
+  is UTC. Write the shown title, and add a local time column (keep the UTC one).
+Add a test for each.
+
+## 6. Tests and build
 - Add tests for each change. `node --test`, `node build.mjs`, `npm run package` pass.
 - `dist/last-seen.html` stays under 270 KB (v3.3 is 246.4 KB); say the new size.
 
