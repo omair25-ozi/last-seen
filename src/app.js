@@ -190,7 +190,14 @@ export class App {
       const n = this.cardStep++;
       if (n < 3) this.audio.sfx('bar', { n });
       else if (n === 3) this.audio.sfx('sting', { ovr: this.report.ovr });
+      else this._post('card', this._pendingCard()); // the second screen shows it too, still without initials
     }
+  }
+
+  // Same field names as a leaderboard entry.
+  _pendingCard() {
+    const { level: l, ovr: o, role: r, ratings: g } = this.report;
+    return { l, o, r, g: [g.aim, g.sense, g.discipline] };
   }
 
   get cardReady() { return this.mode === 'card' && this.cardT >= CARD_DONE; }
@@ -255,6 +262,7 @@ export class App {
   skipInitials() {
     if (!this._entryOpen()) return;
     this.entry.closed = true;
+    this._post('card', null);
     this.events.emit('entry', this.entry);
   }
 

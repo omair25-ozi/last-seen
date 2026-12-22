@@ -9,6 +9,12 @@ import { createUI } from './ui.js';
 import { startBoard } from './board.js';
 import { fixedSeed } from './rng.js';
 import { W, H, STORAGE_PREFIX } from './config.js';
+import { SCORES_KEY, STATS_KEY, LIVE_KEY } from './leaderboard.js';
+import { installHooks, attachShortcuts } from './operator-hooks.js';
+import { createRecorder } from './recorder.js';
+import { SKIN_KEY, SKIN_NAMES, skinName, useSkin, skinPage } from './skin.js';
+import { autobotCount } from './autobot.js';
+import { startSoak, soakStorage } from './soakview.js';
 
 function safeStorage(win) {
   try {
@@ -23,31 +29,66 @@ function safeStorage(win) {
 }
 
 function boot(win, doc) {
-  const seed = fixedSeed(win.location.search);
-  const storage = safeStorage(win);
-  const sync = createSync({ storage, win });
+  const { search } = win.location;
+  const seed = fixedSeed(search);
+  const autoRecord = new URLSearchParams(search).has('rec');
+  const showDot = (on) => { doc.getElementById('rec-dot').hidden = !on; };
+  const soak = autobotCount(search);     // ?autobot=N: nobody plays, nothing is shared with the booth
+  const storage = soak ? soakStorage(safeStorage(win)) : safeStorage(win);
+  const sync = createSync({ storage, win, shared: [SCORES_KEY, STATS_KEY, LIVE_KEY, SKIN_KEY] });
   const stage = doc.getElementById('stage');
   const fitStage = () => {
     const k = Math.min(win.innerWidth / W, win.innerHeight / H);
     stage.style.transform = `translate(${(win.innerWidth - W * k) / 2}px, ${(win.innerHeight - H * k) / 2}px) scale(${k})`;
   };
 
-  if (new URLSearchParams(win.location.search).get('screen') === 'board') {
+  useSkin(storage.getItem(SKIN_KEY));
+
+  if (new URLSearchParams(search).get('screen') === 'board') {
     fitStage();
     win.addEventListener('resize', fitStage);
+    skinPage(doc);
+    const lookAgain = () => { if (useSkin(storage.getItem(SKIN_KEY)) !== doc.body.dataset.skin) skinPage(doc); };
+    sync.on(lookAgain);                  // before the board's own listener, so it already uses the new role names
     const stop = startBoard({ doc, win, storage, sync, seed });
-    win.addEventListener('pagehide', () => { stop(); sync.close(); });
+    const recorder = createRecorder({ win, doc, onChange: showDot }); // no sound on this screen
+    const unhook = installHooks({ startRecording: recorder.start, stopRecording: recorder.stop, isRecording: () => recorder.recording });
+    const offKeys = attachShortcuts(win);
+    if (autoRecord) recorder.start();
+    sync.hello();
+    win.addEventListener('pagehide', () => { offKeys(); unhook(); recorder.stop(); stop(); sync.close(); });
     return;
   }
 
   const canvas = doc.getElementById('view');
   const audio = createAudio();
-  const app = new App({ seed, storage, sync, audio });
+  const app = new App({ seed, storage, sync: soak ? null : sync, audio: soak ? null : audio });
   const renderer = new Renderer({ canvas, ctx: canvas.getContext('2d', { alpha: false }), makeCanvas: () => doc.createElement('canvas') });
   renderer.reduced = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const ui = createUI({ doc, win, app, audio, reduced: renderer.reduced });
+  const ui = createUI({ doc, win, app, audio, reduced: renderer.reduced, onBoard: (w) => sync.linkBoard(w) });
   app.events.on('session', ({ session }) => renderer.attach(session));
-  const detachInput = attachInput({ win, doc, canvas, renderer, app, audio, ui });
+  const detachInput = soak ? () => {} : attachInput({ win, doc, canvas, renderer, app, audio, ui });
+  const recorder = createRecorder({ win, doc, renderer, audioTrack: () => audio.recordTrack(), onChange: showDot });
+
+  function showSkin() {
+    skinPage(doc);
+    renderer.repaint();
+    ui.refreshSkin();
+  }
+  function setSkin(name) {
+    if (!SKIN_NAMES.includes(name)) return false;
+    if (name === skinName()) return true;
+    useSkin(name);
+    try { storage.setItem(SKIN_KEY, name); } catch { /* full: still works in this window */ }
+    showSkin();
+    sync.post('skin', name);
+    return true;
+  }
+  const unhook = installHooks({
+    startRecording: recorder.start, stopRecording: recorder.stop, isRecording: () => recorder.recording,
+    openBoardWindow: () => !!ui.openBoard(), setSkin, getSkin: skinName,
+  });
+  const offKeys = attachShortcuts(win);
 
   function layout() {
     canvas.style.width = `${win.innerWidth}px`;
@@ -57,7 +98,13 @@ function boot(win, doc) {
   }
   win.addEventListener('resize', layout);
   layout();
+  if (skinName() !== 'default') showSkin();
   app.boot();
+  const auto = soak ? startSoak({ doc, win, app, storage, sessions: soak }) : null;
+  if (autoRecord) {                      // from the first click or key, so picture and sound start together
+    win.addEventListener('keydown', () => audio.ensure(), { once: true });
+    audio.whenRunning(() => recorder.start());
+  }
 
   function step(dt) {
     app.tick(dt);
@@ -68,15 +115,27 @@ function boot(win, doc) {
   let last = performance.now();
   let raf = 0;
   function frame(now) {
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
-    last = now;
-    step(dt);
     raf = win.requestAnimationFrame(frame);
+    if (!recorder.due(now)) return;
+    const ms = now - last;
+    const dt = Math.min(0.05, Math.max(0, ms / 1000));
+    last = now;
+    const ran = auto ? auto.frame(ms) : null;
+    if (ran === null) step(dt);
+    else {                               // the bot has already moved the game on
+      if (auto.bot.cursor) renderer.pointer = { ...auto.bot.cursor };
+      renderer.draw(app, Math.min(0.1, ran));
+      ui.frame(Math.min(0.1, ran));
+    }
+    recorder.frame(now);
   }
   raf = win.requestAnimationFrame(frame);
 
   win.addEventListener('pagehide', () => {
     win.cancelAnimationFrame(raf);
+    offKeys();
+    unhook();
+    recorder.stop();
     detachInput();
     ui.detach();
     app.dispose();
@@ -87,7 +146,7 @@ function boot(win, doc) {
   // Debug handle for automated play-checks (to be removed before the final submission).
   // step(seconds) advances the game by hand, for example when the tab is in the background.
   win.__scouted = {
-    app, renderer, audio, ui,
+    app, renderer, audio, ui, recorder, auto,
     step(seconds, dt = 1 / 60) { for (let t = 0; t < seconds; t += dt) step(dt); },
   };
 }

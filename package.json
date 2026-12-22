@@ -1,6 +1,6 @@
 {
   "name": "scouted",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "SCOUTED: get scouted in 90 seconds. Three mouse-only booth drills and a pro-style scouting card.",
   "type": "module",
   "private": true,
@@ -9,7 +9,10 @@
   "scripts": {
     "test": "node --test \"tests/*.test.js\"",
     "build": "node build.mjs",
-    "serve": "node serve.mjs"
+    "serve": "node serve.mjs",
+    "soak": "node tools/soak.mjs",
+    "chart": "node tools/soak-chart.mjs",
+    "package": "node tools/package.mjs"
   },
   "engines": {
     "node": ">=20"

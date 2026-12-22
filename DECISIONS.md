@@ -50,3 +50,8 @@ The code is mostly written by AI coding agents (Claude Code), directed and play-
   on a player's first run (skippable). Added a full graphics and sound pass (all made in code, 60 fps kept).
 - Omair also asked: "add difficulty level if possible". Added EASY / NORMAL / PRO: one click still starts NORMAL (booth
   speed), two small buttons pick EASY or PRO, one leaderboard per level, a badge on the card.
+
+## 22 Dec 2026: play-test 2 of SCOUTED v2.1 (Omair)
+- Played EASY: OVR 50, SHOT CALLER, RANKED (was OVR 31, ROOKIE in play-test 1). AIM 34 (778 ms, 100%),
+  GAME SENSE 62 (57 px), DISCIPLINE 53, 0 times baited.
+- Fixes queued in Task 04 section 0: "???" initials placeholder looks like a bug; EASY multiplier under-rates players.

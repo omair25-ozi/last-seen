@@ -1,7 +1,7 @@
 // DOM overlays on the 1920 x 1080 stage: attract text, scouting card, initials, leaderboard.
 // Every listener is attached once at boot (event delegation), so playing many games adds nothing.
 import { RESULTS_IDLE, CARD_BARS, CARD_BAR_FILL, CARD_OVR } from './config.js';
-import { ROLES } from './ratings.js';
+import { roleName, skinName } from './skin.js';
 import { LEVELS } from './levels.js';
 import { CardFx } from './cardfx.js';
 
@@ -20,12 +20,15 @@ const EMBLEMS = {
 };
 export const emblem = (role) => `<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">${EMBLEMS[role] || EMBLEMS.flex}</svg>`;
 
+// Initials on a card: "_ _ _" while empty, "O _ _" while typing, "OMR" when done.
+export const iniText = (letters = '') => (letters.length < 3 ? [0, 1, 2].map((i) => letters[i] || '_').join(' ') : letters);
+
 export function listRows(entries, n, markId, markClass) {
   let html = '';
   for (let i = 0; i < n; i++) {
     const e = entries[i];
     html += e
-      ? `<li class="${e.id === markId ? markClass : ''}"><span class="pos">${i + 1}</span><span class="ini">${esc(e.i)}</span><span class="role">${ROLES[e.r] || ''}</span><span class="ovr">${e.o}</span></li>`
+      ? `<li class="${e.id === markId ? markClass : ''}"><span class="pos">${i + 1}</span><span class="ini">${esc(e.i)}</span><span class="role">${roleName(e.r)}</span><span class="ovr">${e.o}</span></li>`
       : `<li class="empty"><span class="pos">${i + 1}</span><span class="ini">---</span><span class="role"></span><span class="ovr">-</span></li>`;
   }
   return html;
@@ -39,12 +42,12 @@ export function miniRows(entries, n = 3) {
   }).join('');
 }
 
-export function createUI({ doc, win, app, audio, reduced = false }) {
+export function createUI({ doc, win, app, audio, reduced = false, onBoard = () => {} }) {
   const $ = (id) => doc.getElementById(id);
   const el = {
     attract: $('attract'), ticker: $('ticker'), card: $('card'), report: $('report'),
     entry: $('entry'), slots: $('slots'), err: $('entry-err'), keys: $('keys'),
-    protop: $('protop'), rankTitle: $('rank-title'), ranks: $('ranks'), rankList: $('rank-list'), idle: $('idle'),
+    tagline: $('tagline'), protop: $('protop'), rankTitle: $('rank-title'), ranks: $('ranks'), rankList: $('rank-list'), idle: $('idle'),
   };
   for (const ch of LETTERS) {
     const b = doc.createElement('button');
@@ -57,6 +60,7 @@ export function createUI({ doc, win, app, audio, reduced = false }) {
   const fx = new CardFx($('cardfx'));
   let live = null;                       // parts of the current card that animate
   let idleText = '';
+  let boardWin = null;
 
   function onMode({ mode }) {
     doc.body.dataset.mode = mode;
@@ -83,8 +87,9 @@ export function createUI({ doc, win, app, audio, reduced = false }) {
       <div class="c-head">
         <div class="c-ovr"><b>0</b><span>OVR</span></div>
         <div class="c-who">
-          <div class="c-ini blank">???</div>
-          <div class="c-late"><div class="c-role">${r.roleName}</div><div class="c-tier">${r.tier}</div></div>
+          <div class="c-ini blank">_ _ _</div>
+          <div class="c-hint">TYPE YOUR INITIALS</div>
+          <div class="c-late"><div class="c-role">${roleName(r.role)}</div><div class="c-tier">${r.tier}</div></div>
         </div>
         <div class="c-emblem c-late">${emblem(r.role)}</div>
       </div>
@@ -99,7 +104,7 @@ export function createUI({ doc, win, app, audio, reduced = false }) {
       nums: [...el.report.querySelectorAll('.bar b')],
       shown: [-1, -1, -1],
       hot: BARS.map(([k]) => r.role !== 'flex' && r.ratings[k] === best),
-      ovr: q('.c-ovr'), ovrNum: q('.c-ovr b'), ovrValue: r.ovr, ovrShown: 0, late: [...el.report.querySelectorAll('.c-late')], ini: q('.c-ini'), rank: q('.c-rank'),
+      ovr: q('.c-ovr'), ovrNum: q('.c-ovr b'), ovrValue: r.ovr, ovrShown: 0, role: r.role, roleEl: q('.c-role'), late: [...el.report.querySelectorAll('.c-late')], ini: q('.c-ini'), hint: q('.c-hint'), rank: q('.c-rank'),
       landed: false,
     };
     el.report.style.animation = 'none';  // restart the entrance animation
@@ -119,7 +124,8 @@ export function createUI({ doc, win, app, audio, reduced = false }) {
     el.entry.hidden = e.closed;
     el.ranks.hidden = !e.closed;
     if (live) {
-      live.ini.textContent = e.letters ? e.letters.padEnd(3, '_') : e.closed ? '' : '???';
+      live.ini.textContent = e.closed && !e.letters ? '' : iniText(e.letters);
+      live.hint.classList.toggle('off', e.closed || !!e.letters);
       live.ini.classList.toggle('blank', !e.letters);
       live.rank.textContent = e.rank ? `TODAY YOU ARE #${e.rank.position} OF ${e.rank.total}` : '';
     }
@@ -148,9 +154,13 @@ export function createUI({ doc, win, app, audio, reduced = false }) {
   }
 
   function openBoard() {
+    if (boardWin && !boardWin.closed) { boardWin.focus(); return boardWin; }
     const url = new URL(win.location.href);
+    for (const k of ['rec', 'autobot']) url.searchParams.delete(k);
     url.searchParams.set('screen', 'board');
-    win.open(url.toString(), 'scouted-board', 'popup,width=1280,height=720');
+    boardWin = win.open(url.toString(), 'scouted-board', 'popup,width=1280,height=720');
+    if (boardWin) onBoard(boardWin);
+    return boardWin;
   }
 
   function onClick(ev) {
@@ -208,7 +218,10 @@ export function createUI({ doc, win, app, audio, reduced = false }) {
       live.ovr.classList.add('on');
       for (const n of live.late) n.classList.add('on');
     }
-    if (app.cardReady && el.entry.style.visibility) el.entry.style.visibility = '';
+    if (app.cardReady && el.entry.style.visibility) {
+      el.entry.style.visibility = '';
+      live.hint.classList.add('on');     // typing works from now on
+    }
     const text = app.idleT > 8 ? `NEXT PLAYER IN ${Math.max(0, Math.ceil(RESULTS_IDLE - app.idleT))}` : '';
     if (text !== idleText) {
       idleText = text;
@@ -218,6 +231,12 @@ export function createUI({ doc, win, app, audio, reduced = false }) {
 
   return {
     frame, toggleFullscreen, openBoard, fx,
+    refreshSkin() {
+      el.tagline.textContent = `${skinName() === 'debug' ? 'DEBUG MODE. ' : ''}Get scouted in 90 seconds.`;
+      if (!live) return;
+      live.roleEl.textContent = roleName(live.role);
+      renderEntry();
+    },
     detach() {
       doc.removeEventListener('click', onClick);
       for (const off of offs) off();

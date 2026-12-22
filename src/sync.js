@@ -4,10 +4,16 @@ import { STORAGE_PREFIX } from './config.js';
 
 export const BUS_KEY = `${STORAGE_PREFIX}bus`;
 
-export function createSync({ storage = null, win = null } = {}) {
+// Inside another site's page (itch.io) the browser gives the game and the window it opens separate storage
+// and separate channels. There, and only there, the game sends the board what it needs with postMessage.
+const embedded = (win) => { try { return !!win && win.top !== win; } catch { return true; } };
+
+// shared: storage keys the board window needs a copy of.
+export function createSync({ storage = null, win = null, shared = [] } = {}) {
   const listeners = new Set();
   const seen = [];
   let bc = null;
+  let boardWin = null;                   // set only when embedded
 
   function remember(id) {
     seen.push(id);
@@ -37,14 +43,35 @@ export function createSync({ storage = null, win = null } = {}) {
   }
   if (win) win.addEventListener('storage', onStorage);
 
+  function toBoard(msg) {
+    if (!boardWin || boardWin.closed) return;
+    const store = {};
+    for (const k of shared) store[k] = storage ? storage.getItem(k) : null;
+    try { boardWin.postMessage({ scouted: 'news', msg, store }, win.location.origin); } catch { /* window went away */ }
+  }
+  function onMessage(ev) {
+    const d = ev.data;
+    if (!d || ev.origin !== win.location.origin) return;
+    if (d.scouted === 'hello' && ev.source === boardWin) toBoard({ id: `hello-${Date.now()}`, type: 'hello' });
+    else if (d.scouted === 'news' && win.opener && ev.source === win.opener && d.store) {
+      for (const k of shared) if (typeof d.store[k] === 'string' && storage) { try { storage.setItem(k, d.store[k]); } catch { /* full */ } }
+      deliver(d.msg);
+    }
+  }
+  if (win) win.addEventListener('message', onMessage);
+
   return {
     post(type, data) {
       const msg = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`, type, data, ts: Date.now() };
       remember(msg.id);
       if (bc) { try { bc.postMessage(msg); } catch { /* ignore */ } }
       if (storage) { try { storage.setItem(BUS_KEY, JSON.stringify(msg)); } catch { /* ignore */ } }
+      toBoard(msg);
       return msg;
     },
+    // The game opened this board window / this board window is ready for news.
+    linkBoard(w) { if (embedded(win)) boardWin = w; },
+    hello() { if (win && win.opener) { try { win.opener.postMessage({ scouted: 'hello' }, win.location.origin); } catch { /* not ours */ } } },
     on(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
@@ -55,7 +82,11 @@ export function createSync({ storage = null, win = null } = {}) {
     close() {
       if (bc) { try { bc.close(); } catch { /* ignore */ } }
       bc = null;
-      if (win) win.removeEventListener('storage', onStorage);
+      if (win) {
+        win.removeEventListener('storage', onStorage);
+        win.removeEventListener('message', onMessage);
+      }
+      boardWin = null;
       listeners.clear();
     },
   };

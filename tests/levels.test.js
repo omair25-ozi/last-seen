@@ -19,13 +19,17 @@ test('EASY is never harder than NORMAL, NORMAL never harder than PRO, parameter 
     const [e, n, p] = LEVEL_IDS.map((id) => f(LEVELS[id]));
     assert.ok(e >= n && n >= p, `${name}: ${e}, ${n}, ${p}`);
   }
-  assert.deepEqual(LEVEL_IDS.map((id) => LEVELS[id].mult), [0.85, 1, 1.1]);
+  assert.deepEqual(LEVEL_IDS.map((id) => LEVELS[id].curve), [1.15, 1, 0.8]);
 });
 
-test('unknown or missing levels are NORMAL; multipliers give integers capped at 99', () => {
+test('unknown or missing levels are NORMAL; level curves give integers 0-99, never cross and never drop', () => {
   assert.deepEqual([undefined, null, 'x', 'toString', 'easy', 'pro'].map(levelId), ['normal', 'normal', 'normal', 'normal', 'easy', 'pro']);
-  assert.deepEqual([forLevel(99, 'easy'), forLevel(99, 'normal'), forLevel(99, 'pro'), forLevel(50, 'pro')], [84, 99, 99, 55]);
-  for (let v = 0; v <= 99; v++) for (const id of LEVEL_IDS) assert.ok(Number.isInteger(forLevel(v, id)) && forLevel(v, id) <= 99);
+  assert.deepEqual([0, 50, 99].map((v) => LEVEL_IDS.map((id) => forLevel(v, id))), [[0, 0, 0], [45, 50, 57], [99, 99, 99]]);
+  for (let v = 0; v <= 99; v++) {
+    const [e, n, p] = LEVEL_IDS.map((id) => forLevel(v, id));
+    assert.ok([e, n, p].every(Number.isInteger) && e <= n && n <= p && n === v, `${v}: ${e}, ${n}, ${p}`);
+    if (v) for (const id of LEVEL_IDS) assert.ok(forLevel(v, id) >= forLevel(v - 1, id));
+  }
 });
 
 test('HOLD on every level: right share of fakes, fits 25 s, never mistakes a careful player for one who left', () => {

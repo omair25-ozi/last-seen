@@ -2,10 +2,11 @@
 // News from the game window arrives over BroadcastChannel / storage events; polling covers the rest,
 // so it works offline and from a local file.
 import { createLeaderboard, createDayStats, readJSON, LIVE_KEY } from './leaderboard.js';
-import { ROLES, tierFor } from './ratings.js';
+import { tierFor } from './ratings.js';
+import { roleName } from './skin.js';
 import { dailySeed } from './rng.js';
 import { DRILL_INFO } from './config.js';
-import { BARS, esc, listRows, miniRows } from './ui.js';
+import { BARS, esc, iniText, listRows, miniRows } from './ui.js';
 import { LEVELS, levelId } from './levels.js';
 
 const POLL_MS = 1500;
@@ -21,12 +22,13 @@ export function liveText(live, now) {
 
 export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now() }) {
   const $ = (id) => doc.getElementById(id);
+  doc.title = 'SCOUTED BOARD';          // start-booth finds the window by this name
   doc.body.dataset.mode = 'board';
   $('board').hidden = false;
   $('view').hidden = true;
   const lb = createLeaderboard(storage);
   const stats = createDayStats(storage);
-  const st = { day: null, html: '', live: null };
+  const st = { day: null, html: '', live: null, pending: null }; // pending: a card whose player is still typing initials
 
   function setHTML(node, html) {         // touch the DOM only when something changed
     if (node.__html !== html) {
@@ -43,11 +45,13 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
     setHTML($('b-day'), listRows(lb.top({ seed: st.day, n: 10 }), 10, fresh, 'fresh'));
     setHTML($('b-protop'), miniRows(lb.top({ seed: st.day, level: 'pro', n: 3 })));
     $('b-title').textContent = seed ? `CHALLENGE: ${seed}` : 'TODAY: NORMAL';
-    setHTML($('b-card'), latest ? `
-      <div class="m-top"><div class="m-ini">${esc(latest.i)}</div><div class="m-ovr">${latest.o}</div></div>
-      <div class="m-role">${ROLES[latest.r] || ''}</div><div class="m-tier">${tierFor(latest.o)} <em class="badge ${levelId(latest.l)}">${LEVELS[levelId(latest.l)].name}</em></div>
+    if (st.pending && t - st.pending.at > STALE_MS) st.pending = null;
+    const card = st.pending || latest;
+    setHTML($('b-card'), card ? `
+      <div class="m-top"><div class="m-ini${card.i ? '' : ' blank'}">${card.i ? esc(card.i) : `${iniText()}<small>TYPE YOUR INITIALS</small>`}</div><div class="m-ovr">${Number(card.o) || 0}</div></div>
+      <div class="m-role">${roleName(card.r)}</div><div class="m-tier">${tierFor(Number(card.o) || 0)} <em class="badge ${levelId(card.l)}">${LEVELS[levelId(card.l)].name}</em></div>
       ${BARS.map(([, name], i) => {
-        const v = Array.isArray(latest.g) ? Number(latest.g[i]) || 0 : 0;
+        const v = Array.isArray(card.g) ? Number(card.g[i]) || 0 : 0;
         return `<div class="m-bar"><span>${name}</span><div class="track"><div class="fill" style="width:${v}%"></div></div><b>${v}</b></div>`;
       }).join('')}` : '<div class="m-none">NO CARDS YET TODAY</div>');
     const d = stats.get(st.day);
@@ -69,7 +73,12 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
   }
 
   const off = sync.on((msg) => {
-    if (msg.type === 'live' && msg.data) { st.live = msg.data; renderLive(); } else refresh();
+    if (msg.type === 'live' && msg.data) {
+      st.live = msg.data;
+      if (msg.data.mode !== 'card') st.pending = null;
+    } else if (msg.type === 'card') st.pending = msg.data ? { ...msg.data, at: now() } : null;
+    else if (msg.type === 'score') st.pending = null;
+    refresh();
   });
   const id = win.setInterval(poll, POLL_MS);
   poll();

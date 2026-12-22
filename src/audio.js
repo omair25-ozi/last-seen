@@ -15,7 +15,8 @@ const LOOKAHEAD = 0.25;                  // seconds of music scheduled ahead of 
 // context: only for tests that render offline.
 export function createAudio({ context = null } = {}) {
   let ctx = null;
-  let bus = null;                        // { sfx, room, music, duck, master }
+  let bus = null;                        // { sfx, room, music, duck, master, limiter }
+  let tap = null;                        // a copy of the sound for the clip recorder
   let noiseBuf = null;
   let muted = false;
   let sceneName = 'attract';
@@ -58,7 +59,7 @@ export function createAudio({ context = null } = {}) {
     room.buffer = noiseBuffer(0.55, 2, (u) => Math.pow(1 - u, 3.2) * (u < 0.012 ? 0 : 1)); // a small arena
     room.connect(gain(0.5, master));
     const duck = gain(1, master);
-    bus = { master, room, duck, sfx: gain(1, master), music: gain(muted ? 0 : MUSIC[sceneName], duck) };
+    bus = { limiter, master, room, duck, sfx: gain(1, master), music: gain(muted ? 0 : MUSIC[sceneName], duck) };
     noiseBuf = noiseBuffer(1, 1, () => 1);
   }
 
@@ -329,6 +330,25 @@ export function createAudio({ context = null } = {}) {
       setMusicLevel();
     },
     get musicMuted() { return muted; },
+    // Calls fn once sound is really playing: now, or after the first click or key press.
+    whenRunning(fn) {
+      if (!ensure() || ctx.state === 'running') { fn(); return; }
+      const c = ctx;
+      c.addEventListener('statechange', function check() {
+        if (c.state !== 'running') return;
+        c.removeEventListener('statechange', check);
+        fn();
+      });
+    },
+    // Everything the speakers get, as a MediaStreamTrack for the clip recorder.
+    recordTrack() {
+      if (!ensure() || !ctx.createMediaStreamDestination) return null;
+      if (!tap) {
+        tap = ctx.createMediaStreamDestination();
+        bus.limiter.connect(tap);
+      }
+      return tap.stream.getAudioTracks()[0] || null;
+    },
     voiceCount: () => voices.size + musicVoices.size,
     names: () => Object.keys(SFX),
     dispose() {
@@ -336,6 +356,7 @@ export function createAudio({ context = null } = {}) {
       if (ctx && !context) ctx.close().catch(() => {});
       ctx = null;
       bus = null;
+      tap = null;
     },
   };
 }

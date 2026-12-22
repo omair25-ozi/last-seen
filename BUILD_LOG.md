@@ -1,5 +1,94 @@
 # Build log
 
+## v2.2 booth-ready: 22 Dec 2026
+
+v2.2 changes made with Claude Code in a terminal outside WebStorm (started from the Claude desktop app), directed by Mohammed Omair.
+
+### What changed
+
+- Card: `_ _ _` and "TYPE YOUR INITIALS" instead of "???", on the card and on the second screen. The second screen now shows a
+  new card while its owner is still typing.
+- Ratings: the same bot now gets about the same OVR on every level (table below).
+- `booth/start-booth.bat` and an 8-step staff guide, `booth/README-BOOTH.md`.
+- `src/operator-hooks.js`: start and stop recording, open the board window, set the skin. Ctrl+Shift+R, B and K call them. The
+  operator panel itself is not built here; it is a task for Junie.
+- Clip recorder (Ctrl+Shift+R or `?rec=1`): 1920x1080 webm with sound, saved as `scouted-clip-<time>.webm`.
+- `?autobot=N`, `npm run soak`, `npm run chart`; the Node soak test went from 500 to 1000 sessions.
+- DEBUG MODE skin: purple look, bugs as targets, code in the smoke, developer role names.
+- `npm run package`: `release/web/index.html` and `release/scouted-web.zip` for GitHub Pages and itch.io.
+- WebStorm run configurations (Tests, Build, Serve, Soak) and `docs/JETBRAINS.md`.
+
+### Choices made where the task left room
+
+- **A curve instead of a multiplier.** No single PRO multiplier kept every bot within 3 points of NORMAL (x1.1 gave -5.2, +2.8 and
+  +5.9). Each rating is now `99 * (rating / 99) ^ curve`, with 1.15 on EASY, 1 on NORMAL and 0.8 on PRO. NORMAL did not change.
+  EASY and PRO scores saved before v2.2 keep their old values.
+- While recording, the game is drawn at 60 fps instead of up to 144. Game time does not change.
+- VP8 is tried before VP9, the other way round from the task: VP9 took the game down to 42-54 fps in the smoke.
+- `?rec=1` starts with the first click or key, so picture and sound begin together.
+- Inside another page (itch.io) the browser separates the storage of the game and the board window, so the game sends its scores to the
+  board window it opened.
+
+### Found and fixed on the way
+
+- The v2.1 soak test said "mixed levels" but its pattern never picked EASY. It now plays all three.
+
+### Tests: 70 of 70 pass (Node 24, Windows 11)
+
+Bots, 200 seeded sessions each, mean OVR (min-max):
+
+| Bot | EASY | NORMAL | PRO | NORMAL target |
+|---|---:|---:|---:|---|
+| random | 0.2 (0-1) | 0.1 (0-2) | 0.4 (0-2) | below 15 |
+| realFirstTimer | 46.7 (33-61) | 46.3 (30-60) | 45.0 (29-65) | 40-55 |
+| good | 72.3 (56-81) | 72.4 (54-82) | 73.5 (56-83) | 62-78 |
+| pro | 91.2 (79-94) | 91.0 (79-94) | 91.1 (82-94) | 86-96 |
+
+AIM / GAME SENSE / DISCIPLINE:
+
+| Bot | EASY | NORMAL | PRO |
+|---|---:|---:|---:|
+| random | 0.3 / 0.0 / 0.7 | 0.2 / 0.0 / 0.5 | 0.3 / 0.0 / 0.9 |
+| realFirstTimer | 45.6 / 41.1 / 53.6 | 45.2 / 43.7 / 50.2 | 37.1 / 48.8 / 49.0 |
+| good | 70.8 / 72.3 / 73.8 | 69.2 / 71.6 / 76.5 | 67.5 / 74.7 / 78.4 |
+| pro | 92.6 / 91.1 / 89.9 | 90.6 / 91.9 / 90.4 | 89.0 / 92.6 / 91.7 |
+
+The OVR is even across the levels, but the single ratings are not: a first-timer's AIM is 8 points lower on PRO than on NORMAL.
+
+### Soak: 1000 full sessions in a row
+
+| | Browser (`?autobot=1000`, headless Chrome 159) | Node (`npm run soak`) |
+|---|---:|---:|
+| Play time / real time | 32.8 h / 17.8 min | 32.8 h / 44 s |
+| Heap after clean-up | 2.4 MB at session 100, 2.6 MB at 1000 | 7.7 MB at 1000 |
+| Highest heap reading | 14.7 MB | - |
+| Average fps per 50 sessions | 81 to 138 | - |
+| Storage | 45.1 KB (300-row cap reached) | 48.0 KB |
+| DOM nodes / listeners | 239-241 / 13 | - / 9 |
+| Errors | 0 | - |
+
+After the first 50 sessions the slowest second ran at 57.2 fps. In the first 50 there was one frame of 1.56 s. It comes in the first
+seconds after a fresh browser starts, and Chrome recorded no long script task for it. Chart: `docs/soak-chart.svg`.
+
+File size: `dist/scouted.html` is 203.6 KB, 28 modules; the web zip is 63.0 KB.
+
+### Checked in a real browser (headless Chrome unless noted)
+
+- Recorder, 5 s per drill, three rounds: 59.8 to 60.1 fps while recording, 119 to 144 fps without. Earlier the same day, with other
+  programs busy on the laptop, VP8 gave 55 to 60 fps. The clip has picture, card and sound; the red dot is not in it.
+- Web build in an iframe from another site and at a sub-path: play, board window, live news, pending card, saved score, board reload.
+- `start-booth.bat` in normal Chrome with one monitor: the game went full screen in about 10 s.
+- Screenshots looked at: card with the hint, second screen, DEBUG MODE on every screen, autobot chart.
+
+### Not checked, and known
+
+- `start-booth.bat` with two monitors, and with Edge. Try it on the booth laptop before the event.
+- The run configurations have not been opened in WebStorm.
+- The web build has not been uploaded to itch.io or GitHub Pages.
+- No real person has played v2.2 or listened to it.
+- The first click after opening the page pauses the game for 0.2 to 0.3 s while the sound starts. v2.1 does the same (0.26 to 0.30 s).
+- The debug handle `window.__scouted` is still in the game.
+
 ## v2.1 play-test fixes: 22 Dec 2026
 
 Changes made in WebStorm's terminal (Claude Code), directed by Mohammed Omair after his play-test.

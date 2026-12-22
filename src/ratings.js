@@ -47,8 +47,8 @@ export function tierFor(ovr) {
   return TIERS.find((t) => ovr >= t.min).name;
 }
 
-// Same curves on every level, then the level's multiplier: EASY counts for less, PRO for a bit more.
-export const forLevel = (value, level) => Math.min(99, Math.round(value * LEVELS[level].mult));
+// Same formulas on every level, then the level's curve: EASY counts for a little less, PRO for a little more.
+export const forLevel = (value, level) => Math.round(99 * Math.pow(value / 99, LEVELS[level].curve));
 
 export function scoutingReport({ flick, smoke, hold }, level = 'normal') {
   const raw = { aim: aimRating(flick), sense: senseRating(smoke), discipline: disciplineRating(hold) };

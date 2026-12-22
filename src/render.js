@@ -5,8 +5,9 @@ import { enemyAt, smokeDepth } from './smoke.js';
 import { createRng } from './rng.js';
 import {
   FONT, SKY, ICE, ORANGE, AMBER, RED, WHITE, TAU, WALL_X, clamp, clamp01, easeOut, pop,
-  makeSprites, paintArena, paintWall, paintWord, drawFigure, drawHand,
+  makeSprites, paintArena, paintWall, paintWord, drawFigure, drawBug, drawHand,
 } from './art.js';
+import { skinName, skinContext, skinCanvases } from './skin.js';
 
 export const MAX_FX = 240;
 const SHAKE_PX = 6;
@@ -21,7 +22,7 @@ export class Renderer {
   constructor({ canvas, ctx, makeCanvas }) {
     this.canvas = canvas;
     this.ctx = ctx;
-    this.makeCanvas = makeCanvas;
+    this.makeCanvas = makeCanvas = skinCanvases(makeCanvas);
     this.w = W;
     this.h = H;
     this.dpr = 1;
@@ -77,6 +78,14 @@ export class Renderer {
       this._stageSpace(g);
       paint(g);
     }
+  }
+
+  // After a change of skin: paint everything that was painted in advance again.
+  repaint() {
+    skinContext(this.ctx);
+    this.sprites = makeSprites(this.makeCanvas);
+    this.words.clear();
+    this.resize(this.w, this.h, this.dpr);
   }
 
   // CSS pixels relative to the canvas -> stage pixels
@@ -373,7 +382,10 @@ export class Renderer {
     this._word(text, W / 2, y, 440 * k * (this.reduced ? 1 : 1.7 - 0.7 * pop(t / 0.16)), color, clamp01(t / 0.05) * (1 - fade * u));
   }
 
-  _figure(x, y, angle, scale, opts) { drawFigure(this.ctx, this.sprites, x, y, angle, scale, opts); }
+  _figure(x, y, angle, scale, opts) {
+    const draw = skinName() === 'debug' && !(opts && opts.team === 'sky') ? drawBug : drawFigure;
+    draw(this.ctx, this.sprites, x, y, angle, scale, opts);
+  }
 
   // ---------- drill 1 ----------
   _target(x, y, r, left) {
@@ -408,6 +420,7 @@ export class Renderer {
     core.addColorStop(1, '#FFC98A');
     ctx.fillStyle = core;                // headshot zone
     ctx.beginPath(); ctx.arc(0, 0, r * 0.35, 0, TAU); ctx.fill();
+    if (skinName() === 'debug') drawBug(ctx, this.sprites, 0, 0, -Math.PI / 2, r / 48, { walk: this.clock * 14, glow: 0, shadow: false });
     if (left > 0) {                      // time left
       ctx.strokeStyle = 'rgba(255,195,122,0.85)';
       ctx.lineWidth = 5;
@@ -496,6 +509,7 @@ export class Renderer {
     for (const p of cloud.wisps) put(p, this.sprites.puffs[p.img], p.size, 0.3, 0, 0);
     for (let i = 0; i < cloud.puffs.length; i += 3) put(cloud.puffs[i], this.sprites.base, cloud.puffs[i].size * 1.25, 1, 12, 16);
     for (const p of cloud.puffs) put(p, this.sprites.puffs[p.img], p.size, 0.78, 0, 0);
+    if (skinName() === 'debug') cloud.puffs.forEach((p, i) => { if (i % 2) put(p, this.sprites.code[i % this.sprites.code.length], 170, 0.42, 0, 0); });
     ctx.drawImage(this.cloud, CLOUD.x, CLOUD.y, CLOUD.w, CLOUD.h);
   }
 

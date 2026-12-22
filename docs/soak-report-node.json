@@ -1,0 +1,215 @@
+{
+ "game": "SCOUTED",
+ "kind": "node",
+ "sessions": 1000,
+ "completed": 1000,
+ "every": 50,
+ "startedAt": "2026-12-22T03:01:33.715Z",
+ "realSeconds": 44,
+ "gameHours": 32.8,
+ "errors": 0,
+ "longestFrameMs": null,
+ "node": "v24.19.0",
+ "points": [
+  {
+   "session": 50,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.1,
+   "heapMaxMB": 7.1,
+   "domNodes": null,
+   "storageKB": 6.1,
+   "listeners": 9
+  },
+  {
+   "session": 100,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.2,
+   "heapMaxMB": 7.2,
+   "domNodes": null,
+   "storageKB": 11.9,
+   "listeners": 9
+  },
+  {
+   "session": 150,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.3,
+   "heapMaxMB": 7.3,
+   "domNodes": null,
+   "storageKB": 17.8,
+   "listeners": 9
+  },
+  {
+   "session": 200,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.3,
+   "heapMaxMB": 7.3,
+   "domNodes": null,
+   "storageKB": 23.6,
+   "listeners": 9
+  },
+  {
+   "session": 250,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.4,
+   "heapMaxMB": 7.4,
+   "domNodes": null,
+   "storageKB": 29.4,
+   "listeners": 9
+  },
+  {
+   "session": 300,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.4,
+   "heapMaxMB": 7.4,
+   "domNodes": null,
+   "storageKB": 35.2,
+   "listeners": 9
+  },
+  {
+   "session": 350,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.4,
+   "heapMaxMB": 7.4,
+   "domNodes": null,
+   "storageKB": 41,
+   "listeners": 9
+  },
+  {
+   "session": 400,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.4,
+   "heapMaxMB": 7.4,
+   "domNodes": null,
+   "storageKB": 44.2,
+   "listeners": 9
+  },
+  {
+   "session": 450,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.5,
+   "heapMaxMB": 7.5,
+   "domNodes": null,
+   "storageKB": 44.7,
+   "listeners": 9
+  },
+  {
+   "session": 500,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.6,
+   "heapMaxMB": 7.6,
+   "domNodes": null,
+   "storageKB": 45.4,
+   "listeners": 9
+  },
+  {
+   "session": 550,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.6,
+   "heapMaxMB": 7.6,
+   "domNodes": null,
+   "storageKB": 45.6,
+   "listeners": 9
+  },
+  {
+   "session": 600,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.6,
+   "heapMaxMB": 7.6,
+   "domNodes": null,
+   "storageKB": 45.8,
+   "listeners": 9
+  },
+  {
+   "session": 650,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.6,
+   "heapMaxMB": 7.6,
+   "domNodes": null,
+   "storageKB": 46.2,
+   "listeners": 9
+  },
+  {
+   "session": 700,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.6,
+   "heapMaxMB": 7.6,
+   "domNodes": null,
+   "storageKB": 46.4,
+   "listeners": 9
+  },
+  {
+   "session": 750,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.6,
+   "heapMaxMB": 7.6,
+   "domNodes": null,
+   "storageKB": 46.7,
+   "listeners": 9
+  },
+  {
+   "session": 800,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.6,
+   "heapMaxMB": 7.6,
+   "domNodes": null,
+   "storageKB": 47,
+   "listeners": 9
+  },
+  {
+   "session": 850,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.6,
+   "heapMaxMB": 7.6,
+   "domNodes": null,
+   "storageKB": 47.2,
+   "listeners": 9
+  },
+  {
+   "session": 900,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.6,
+   "heapMaxMB": 7.6,
+   "domNodes": null,
+   "storageKB": 47.5,
+   "listeners": 9
+  },
+  {
+   "session": 950,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.6,
+   "heapMaxMB": 7.6,
+   "domNodes": null,
+   "storageKB": 47.7,
+   "listeners": 9
+  },
+  {
+   "session": 1000,
+   "fpsAvg": null,
+   "fpsMin": null,
+   "heapMB": 7.7,
+   "heapMaxMB": 7.7,
+   "domNodes": null,
+   "storageKB": 48,
+   "listeners": 9
+  }
+ ]
+}

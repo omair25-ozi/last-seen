@@ -65,6 +65,13 @@ export function makeSprites(makeCanvas) {
     beam: radial([[0, 'rgba(60,150,230,0.5)'], [0.5, 'rgba(40,110,200,0.16)'], [1, 'rgba(20,60,140,0)']]),
     puffs: [puff(1, '#B9CBE6', '#7F98BF', '#3D5379'), puff(2, '#A9BEDD', '#708BB4', '#34496E'), puff(3, '#C8D8EE', '#8AA2C8', '#475E86')],
     base: puff(4, '#6F8AB3', '#4C658F', '#283B5D'),
+    code: ['{ }', '=>', '</>', '&&', '0x1F', 'null', '();', '!=', '//'].map((text) => sprite(128, (g, s) => { // DEBUG MODE smoke
+      g.font = '700 44px Consolas, "Courier New", monospace';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#DCEBFF';
+      g.fillText(text, s / 2, s / 2);
+    })),
   };
 }
 
@@ -296,6 +303,64 @@ export function drawFigure(ctx, sprites, x, y, angle, scale, { team = 'orange', 
   ctx.strokeStyle = c.visor;
   ctx.lineWidth = 3;
   ctx.beginPath(); ctx.arc(2, 0, 12, -0.62, 0.62); ctx.stroke();
+  ctx.restore();
+}
+
+// DEBUG MODE enemy: a scuttling bug with the same size, facing and options as drawFigure.
+export function drawBug(ctx, sprites, x, y, angle, scale, { walk = null, alpha = 1, glow = 1, shadow = true } = {}) {
+  const c = TEAMS.orange;
+  ctx.save();
+  if (shadow) {
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.drawImage(sprites.shadow, x + 13 * scale - 52 * scale, y + 17 * scale - 52 * scale, 104 * scale, 104 * scale);
+  }
+  if (glow) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.7 * alpha * glow;
+    ctx.drawImage(sprites.orange, x - 125 * scale, y - 125 * scale, 250 * scale, 250 * scale);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(scale, scale);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  for (const [w, color] of [[8, c.deep], [4, c.light]]) { // six legs, moving three and three
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    for (const side of [-1, 1]) {
+      for (let i = -1; i <= 1; i++) {
+        const swing = walk === null ? 0 : Math.sin(walk * 1.6 + (i + side) * Math.PI) * 7;
+        ctx.moveTo(i * 10, side * 12);
+        ctx.lineTo(i * 15 + swing * 0.5, side * 27);
+        ctx.lineTo(i * 23 + swing, side * 38);
+      }
+    }
+    for (const side of [-1, 1]) {        // feelers
+      ctx.moveTo(26, side * 5);
+      ctx.quadraticCurveTo(40, side * 8, 50, side * 18);
+    }
+    ctx.stroke();
+  }
+  const shell = ctx.createLinearGradient(-20, -24, 14, 24);
+  shell.addColorStop(0, c.light);
+  shell.addColorStop(0.4, c.main);
+  shell.addColorStop(1, c.mid);
+  ctx.strokeStyle = c.deep;
+  ctx.lineWidth = 3;
+  ctx.fillStyle = c.dark;                      // head
+  ctx.beginPath(); ctx.arc(22, 0, 11, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = shell;
+  ctx.beginPath(); ctx.ellipse(-5, 0, 26, 21, 0, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-31, 0); ctx.stroke(); // wing split
+  ctx.fillStyle = c.deep;                      // spots
+  ctx.beginPath();
+  for (const [sx, sy, r] of [[4, 9, 4], [-13, 10, 5], [4, -9, 4], [-13, -10, 5]]) { ctx.moveTo(sx + r, sy); ctx.arc(sx, sy, r, 0, TAU); }
+  ctx.fill();
+  ctx.fillStyle = WHITE;                       // eyes
+  ctx.beginPath(); ctx.arc(27, -6, 3.6, 0, TAU); ctx.arc(27, 6, 3.6, 0, TAU); ctx.fill();
   ctx.restore();
 }
 

@@ -117,7 +117,9 @@ h2 { font-size: 40px; letter-spacing: 0.12em; color: var(--ice); }
 @keyframes slam { from { transform: scale(1.5); } }
 .c-who { padding-left: 24px; }
 .c-ini { font-size: 128px; line-height: 1; letter-spacing: 0.08em; }
-.c-ini.blank { color: rgba(155, 228, 255, 0.28); }
+.c-ini.blank { color: rgba(155, 228, 255, 0.45); }
+.c-hint { height: 28px; margin-top: -2px; font-size: 28px; line-height: 1; letter-spacing: 0.06em; color: var(--sky); visibility: hidden; }
+.c-hint.on:not(.off) { visibility: visible; }
 .c-role { font-size: 66px; line-height: 1.1; font-style: italic; color: var(--amber); white-space: nowrap; }
 .c-tier { display: inline-block; margin-top: 10px; padding: 6px 22px 2px; font-size: 42px; color: var(--navy); background: var(--ice); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
 .c-late { opacity: 0; transition: opacity 0.3s; }
@@ -194,6 +196,8 @@ body[data-mode="board"] {
 .b-latest { height: 548px; padding: 24px 34px; background: linear-gradient(160deg, #0F3C78, #0B2350 45%, #071430); border: 4px solid var(--sky); }
 .m-top { display: grid; grid-template-columns: 1fr auto; align-items: center; }
 .m-ini { font-size: 118px; line-height: 1; letter-spacing: 0.05em; }
+.m-ini.blank { font-size: 92px; color: rgba(155, 228, 255, 0.6); }
+.m-ini small { display: block; font-size: 30px; line-height: 1; letter-spacing: 0.02em; color: var(--sky); }
 .m-ovr { font-size: 150px; line-height: 0.9; font-style: italic; text-shadow: 0 0 40px rgba(255, 122, 26, 0.9), 0 6px 0 #A8430A; padding-right: 14px; }
 .m-role { font-size: 54px; font-style: italic; color: var(--amber); }
 .m-tier { font-size: 36px; color: var(--ice); margin-bottom: 10px; }
@@ -209,6 +213,15 @@ body[data-mode="board"] {
 .b-stats div { height: 144px; padding-top: 18px; text-align: center; background: var(--panel); border: 3px solid var(--line); }
 .b-stats b { display: block; font-size: 80px; line-height: 1; }
 .b-stats span { font-size: 24px; letter-spacing: 0.02em; color: var(--ice); }
+
+/* ---------- booth tools: never part of a recording ---------- */
+.rec-dot { position: fixed; left: 14px; top: 14px; width: 18px; height: 18px; border-radius: 50%; background: #FF2A3C; box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.55); pointer-events: none; }
+.soak { position: fixed; left: 16px; bottom: 16px; width: 480px; padding: 14px 18px; font: 600 15px/1.4 "Segoe UI", system-ui, sans-serif; color: #efefef; background: #191919; border: 1px solid #383835; border-radius: 8px; }
+.soak b, .soak span { display: block; }
+.soak b { font-size: 20px; }
+.soak span { color: #9c9c9c; }
+.soak canvas { display: block; width: 100%; margin-top: 8px; }
+.soak button { margin-top: 8px; padding: 8px 14px; border-radius: 4px; background: #257de0; color: #fff; }
 
 @media (prefers-reduced-motion: reduce) {
   .cta, .live.on, .card, .card::before, .c-ovr.on { animation: none; }

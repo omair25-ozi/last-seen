@@ -11,22 +11,29 @@ const TARGET = { random: [0, 14.99], realFirstTimer: [40, 55], good: [62, 78], p
 
 test('bots separate: mean OVR over 200 seeded sessions each, on every level', (t) => {
   const failed = [];
+  const means = {};
   for (const level of LEVEL_IDS) {
     t.diagnostic(`${level.toUpperCase().padEnd(14)} | OVR mean (min-max) | AIM  | SENSE | DISC | target`);
     for (const [name, [lo, hi]] of Object.entries(TARGET)) {
       const rs = reports(BOTS[name], 200, level);
       const o = rs.map((r) => r.ovr);
       const m = mean(o);
+      means[`${level} ${name}`] = m;
       const f = (k) => mean(rs.map((r) => r.ratings[k])).toFixed(1);
       const want = level !== 'normal' ? '-' : name === 'random' ? '< 15' : `${lo}-${hi}`;
       t.diagnostic(`${name.padEnd(14)} | ${m.toFixed(1)} (${Math.min(...o)}-${Math.max(...o)}) | ${f('aim')} | ${f('sense')} | ${f('discipline')} | ${want}`);
       if (level === 'normal' && (m < lo || m > hi)) failed.push(`${name}: ${m}`);
     }
   }
+  // The same player gets about the same OVR whatever level they pick.
+  for (const level of ['easy', 'pro']) for (const name of Object.keys(TARGET)) {
+    const gap = means[`${level} ${name}`] - means[`normal ${name}`];
+    if (Math.abs(gap) > 3) failed.push(`${name} on ${level}: ${gap.toFixed(1)} from NORMAL`);
+  }
   assert.deepEqual(failed, []);
 });
 
-test('the same bot scores EASY >= NORMAL >= PRO before the level multipliers', () => {
+test('the same bot scores EASY >= NORMAL >= PRO before the level curves', () => {
   for (const name of ['realFirstTimer', 'good', 'pro']) {
     const m = LEVEL_IDS.map((level) => mean(reports(BOTS[name], 200, level).map((r) => (r.raw.aim + r.raw.sense + r.raw.discipline) / 3)));
     assert.ok(m[0] >= m[1] && m[1] >= m[2], `${name}: ${m.map((v) => v.toFixed(1))}`);

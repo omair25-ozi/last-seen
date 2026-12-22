@@ -1,4 +1,4 @@
-// SOAK: 500 full bot sessions in a row through the booth state machine (attract -> play -> card ->
+// SOAK: 1000 full bot sessions in a row through the booth state machine (attract -> play -> card ->
 // initials -> attract) with the real renderer drawing into a fake canvas.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ import { CARD_DONE } from '../src/config.js';
 import { LEVEL_IDS } from '../src/levels.js';
 import { makeApp, playThrough, tickFor, fakeCanvas } from './helpers.js';
 
-const SESSIONS = 500;
+const SESSIONS = 1000;
 const DT = 1 / 60;
 v8.setFlagsFromString('--expose-gc');
 const gc = vm.runInNewContext('gc');
@@ -40,11 +40,11 @@ test(`soak: ${SESSIONS} sessions back to back, no leaks, no exceptions`, (t) => 
   try {
     for (let i = 0; i < SESSIONS; i++) {
       if (i === 20) heap0 = heapMB();      // after warm-up
-      if (i === 250) heapMid = heapMB();
+      if (i === SESSIONS / 2) heapMid = heapMB();
       if (i === 400) bytes400 = storage.bytes();
       for (let k = 0; k < 20; k++) { app.tick(DT); draw(); }
       assert.equal(app.mode, 'attract');
-      if (i % 3) app.startGame({ level: LEVEL_IDS[i % 9 % 3] }); else app.pointer(960, 540);
+      if (i % 3) app.startGame({ level: LEVEL_IDS[Math.floor(i / 3) % 3] }); else app.pointer(960, 540);
       const s = app.session;
       assert.deepEqual([s.points, s.kind, app.report, app.entry.letters, app.demo], [0, 'flick', null, '', null], 'clean start');
       if (!sessionListeners) sessionListeners = s.events.count();
@@ -66,7 +66,7 @@ test(`soak: ${SESSIONS} sessions back to back, no leaks, no exceptions`, (t) => 
   const heap1 = heapMB();
   const rows = JSON.parse(storage.getItem(SCORES_KEY)).length;
   t.diagnostic(`${SESSIONS} sessions, ${(frames / 60 / 3600).toFixed(1)} h of play in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
-  t.diagnostic(`heap after GC: ${heap0.toFixed(1)} MB start, ${heapMid.toFixed(1)} MB at 250, ${heap1.toFixed(1)} MB end`);
+  t.diagnostic(`heap after GC: ${heap0.toFixed(1)} MB start, ${heapMid.toFixed(1)} MB at ${SESSIONS / 2}, ${heap1.toFixed(1)} MB end`);
   t.diagnostic(`storage ${(bytes400 / 1024).toFixed(1)} KB at 400, ${(storage.bytes() / 1024).toFixed(1)} KB at end; ${rows} rows; max effects ${maxFx}/${MAX_FX}; timers ${timers}`);
   assert.equal(timers, 0, 'no setTimeout/setInterval in game logic');
   assert.ok(heap1 - heap0 < 3, `heap grew ${(heap1 - heap0).toFixed(1)} MB`);
