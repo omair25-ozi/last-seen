@@ -1,19 +1,33 @@
-// Shared constants. All distances are in "map units" (the map is 1600 x 1000).
+// Shared constants. All distances are design pixels: the game is laid out on a 1920 x 1080 stage and
+// scaled to the real screen, so logic, ratings and tests never depend on the monitor.
 
-export const MAP_W = 1600;
-export const MAP_H = 1000;
+export const STORAGE_PREFIX = 'scouted.v1.';
 
-export const CORRIDOR = 64;      // corridor width (visual)
-export const BODY = 32;          // one enemy body-length, used for scoring and insight text
-export const TICK = 0.25;        // seconds between radar blips; one ring segment = one tick
+export const W = 1920;
+export const H = 1080;
+export const TOP_BAR = 100;       // height of the play HUD; nothing clickable appears under it
 
-export const ROUND_COUNT = 10;
-export const INTRO_TIME = 1.2;   // round banner
-export const GRACE_TIME = 1.5;   // time after the ring closes before the round counts as "too late"
-export const REVEAL_TIME = 2.6;  // reveal animation length
-export const REVEAL_MIN = 0.8;   // after this a click skips the rest of the reveal
-export const RESULTS_IDLE = 20;  // seconds of no input on the results screen before attract mode
-export const TAG_LEAD = 0.75;    // the speed tag appears this long before the fog
-export const PING_OFFSET = 70;   // footstep ping fires this far past the hidden junction
+// Session pacing (seconds)
+export const INTRO_TIME = 1.4;    // icon + one word + max 4 small words
+export const COUNT_TIME = 0.9;    // 3 - 2 - 1 - GO
+export const COUNT_BEATS = 4;
+export const OUTRO_TIME = 0.8;    // short beat so the last hit can land before the next card
+export const DRILLS = ['flick', 'smoke', 'hold'];
+export const DRILL_INFO = {
+  flick: { name: 'FLICK', hint: 'CLICK THE TARGETS', live: 'FLICK' },
+  smoke: { name: 'READ THE SMOKE', hint: 'SHOOT WHERE IT IS', live: 'SMOKE' },
+  hold: { name: 'HOLD', hint: 'SHOOT ONLY REAL PEEKS', live: 'HOLD' },
+};
 
-export const STORAGE_PREFIX = 'lastseen.v1.';
+// Booth behaviour (seconds)
+export const RESULTS_IDLE = 20;   // no input on the card -> attract
+export const ABANDON_IDLE = 12;   // no click during a drill -> attract, nothing saved
+
+// Scouting card reveal (seconds from the card appearing)
+export const CARD_BARS = [0.5, 1.3, 2.1]; // when each bar starts to fill
+export const CARD_BAR_FILL = 0.65;
+export const CARD_OVR = 3.0;      // the big number lands
+export const CARD_DONE = 3.8;     // initials entry opens
+
+// Placeholder until booth staff can set a real pro score (later task).
+export const DEFAULT_BENCHMARK = { label: 'SAMPLE PRO (placeholder)', ovr: 88 };

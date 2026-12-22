@@ -6,7 +6,6 @@ export function createAudio() {
   let ctx = null;
   let master = null;
   let noiseBuf = null;
-  let muted = false;
   const voices = new Set();
 
   function ensure() {
@@ -26,7 +25,7 @@ export function createAudio() {
     comp.threshold.value = -14;
     comp.ratio.value = 4;
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.55;
+    master.gain.value = 0.55;
     master.connect(comp);
     comp.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.6), ctx.sampleRate);
@@ -40,7 +39,7 @@ export function createAudio() {
   }
 
   function ready() {
-    return ctx && ctx.state !== 'closed' && !muted && voices.size < MAX_VOICES;
+    return ctx && ctx.state !== 'closed' && voices.size < MAX_VOICES;
   }
 
   function finish(v) {
@@ -106,60 +105,62 @@ export function createAudio() {
     src.stop(t + dur + 0.03);
   }
 
-  const NOTES = { C5: 523.25, E5: 659.25, G5: 783.99, C6: 1046.5, E6: 1318.5, G6: 1568, C7: 2093 };
+  const run = (freqs, step, opts) => freqs.forEach((f, i) => tone(f, { type: 'triangle', dur: 0.2, gain: 0.12, ...opts, delay: ((opts && opts.delay) || 0) + i * step }));
 
   const SFX = {
     start() {
-      tone(330, { type: 'triangle', dur: 0.25, gain: 0.14, slide: 990 });
-      tone(660, { type: 'sine', dur: 0.3, gain: 0.08, delay: 0.12, slide: 1320 });
+      tone(220, { type: 'sawtooth', dur: 0.35, gain: 0.08, slide: 880 });
+      tone(660, { dur: 0.3, gain: 0.08, delay: 0.12, slide: 1320 });
     },
-    round() { tone(880, { type: 'triangle', dur: 0.08, gain: 0.07 }); },
-    appear() { tone(620, { type: 'triangle', dur: 0.12, gain: 0.12, slide: 930 }); },
-    blip() { tone(1320, { type: 'sine', dur: 0.045, gain: 0.045 }); },
-    fog() {
-      noise({ dur: 0.45, gain: 0.16, freq: 2400, sweepTo: 180, type: 'lowpass', q: 0.7 });
-      tone(240, { type: 'sine', dur: 0.4, gain: 0.1, slide: 110 });
+    intro() {
+      noise({ dur: 0.35, gain: 0.2, freq: 300, sweepTo: 2600, q: 0.8 });
+      tone(110, { type: 'sawtooth', dur: 0.3, gain: 0.12, delay: 0.12, slide: 55 });
     },
-    tick({ left = 3 } = {}) {
-      const f = left <= 0 ? 1760 : left <= 2 ? 1175 : 880;
-      tone(f, { type: 'square', dur: 0.035, gain: left <= 2 ? 0.05 : 0.03 });
+    beep({ high = false } = {}) {
+      tone(high ? 1320 : 660, { type: 'square', dur: high ? 0.28 : 0.09, gain: high ? 0.1 : 0.07 });
+      if (high) tone(1980, { type: 'triangle', dur: 0.28, gain: 0.07 });
     },
-    ringClosed() { tone(1760, { type: 'triangle', dur: 0.12, gain: 0.08 }); },
-    ping({ pan = 0 } = {}) {
-      // two footsteps on the side the enemy went
-      noise({ dur: 0.07, gain: 0.5, freq: 700, q: 1.6, pan });
-      noise({ dur: 0.07, gain: 0.45, freq: 900, q: 1.6, pan, delay: 0.16 });
-      tone(420, { type: 'triangle', dur: 0.12, gain: 0.08, pan });
+    shot() {
+      noise({ dur: 0.05, gain: 0.55, freq: 5200, q: 0.5 });
+      noise({ dur: 0.18, gain: 0.45, freq: 1800, sweepTo: 220, type: 'lowpass', q: 0.8 });
+      tone(170, { type: 'triangle', dur: 0.12, gain: 0.35, attack: 0.002, slide: 45 });
     },
-    lock() {
-      tone(1046, { type: 'square', dur: 0.05, gain: 0.06 });
-      tone(1568, { type: 'square', dur: 0.06, gain: 0.05, delay: 0.04 });
+    hit({ big = false } = {}) {
+      tone(big ? 1760 : 1175, { type: 'triangle', dur: big ? 0.28 : 0.13, gain: 0.2, delay: 0.02 });
+      tone(big ? 2637 : 1760, { dur: big ? 0.4 : 0.12, gain: big ? 0.14 : 0.08, delay: 0.03 });
+      if (big) noise({ dur: 0.25, gain: 0.1, freq: 7000, type: 'highpass', delay: 0.02 });
     },
-    grade({ grade = 'MISS', streak = 0, delay = 0 } = {}) {
-      const d = delay;
-      if (grade === 'PERFECT') {
-        [NOTES.C6, NOTES.E6, NOTES.G6, NOTES.C7].forEach((f, i) => tone(f, { type: 'triangle', dur: 0.22, gain: 0.12, delay: d + i * 0.06 }));
-        noise({ dur: 0.5, gain: 0.08, freq: 7000, type: 'highpass', delay: d + 0.1 });
-      } else if (grade === 'GREAT') {
-        [NOTES.C6, NOTES.E6, NOTES.G6].forEach((f, i) => tone(f, { type: 'triangle', dur: 0.18, gain: 0.11, delay: d + i * 0.06 }));
-      } else if (grade === 'GOOD') {
-        [NOTES.C6, NOTES.E6].forEach((f, i) => tone(f, { type: 'triangle', dur: 0.16, gain: 0.1, delay: d + i * 0.07 }));
-      } else if (grade === 'CLOSE') {
-        tone(NOTES.E5, { type: 'triangle', dur: 0.18, gain: 0.1, delay: d });
-      } else {
-        tone(180, { type: 'sawtooth', dur: 0.3, gain: 0.07, slide: 90, delay: d });
-      }
-      if (streak >= 3 && grade !== 'MISS' && grade !== 'CLOSE') tone(NOTES.G6 * (1 + Math.min(streak, 8) * 0.03), { type: 'sine', dur: 0.12, gain: 0.06, delay: d + 0.25 });
+    miss() { tone(190, { type: 'sawtooth', dur: 0.16, gain: 0.07, slide: 110, delay: 0.03 }); },
+    expired() { tone(330, { dur: 0.1, gain: 0.05, slide: 220 }); },
+    early() {
+      tone(160, { type: 'square', dur: 0.14, gain: 0.09 });
+      tone(120, { type: 'square', dur: 0.24, gain: 0.09, delay: 0.13 });
     },
-    late() { tone(150, { type: 'square', dur: 0.25, gain: 0.06, slide: 100 }); },
-    over({ rank = 'ROOKIE' } = {}) {
-      const seq = rank === 'ORACLE' || rank === 'HUNTER' ? [NOTES.C5, NOTES.E5, NOTES.G5, NOTES.C6, NOTES.E6] : [NOTES.C5, NOTES.E5, NOTES.G5];
-      seq.forEach((f, i) => tone(f, { type: 'triangle', dur: 0.28, gain: 0.11, delay: i * 0.1 }));
+    swallow() { noise({ dur: 0.5, gain: 0.18, freq: 1600, sweepTo: 200, type: 'lowpass', q: 0.7 }); },
+    burst() {
+      noise({ dur: 0.55, gain: 0.4, freq: 240, sweepTo: 3200, type: 'lowpass', q: 0.7 });
+      tone(90, { dur: 0.3, gain: 0.25, slide: 40 });
     },
-    key() { tone(990, { type: 'triangle', dur: 0.04, gain: 0.05 }); },
-    submit() { [NOTES.G5, NOTES.C6].forEach((f, i) => tone(f, { type: 'triangle', dur: 0.15, gain: 0.1, delay: i * 0.08 })); },
-    error() { tone(220, { type: 'square', dur: 0.15, gain: 0.05 }); },
-    ui() { tone(760, { type: 'triangle', dur: 0.04, gain: 0.05 }); },
+    footstep({ pan = 0 } = {}) {
+      noise({ dur: 0.08, gain: 0.6, freq: 420, q: 1.4, pan });
+      tone(95, { dur: 0.08, gain: 0.25, slide: 55, pan });
+      noise({ dur: 0.08, gain: 0.5, freq: 520, q: 1.4, pan, delay: 0.17 });
+      tone(105, { dur: 0.08, gain: 0.22, slide: 60, pan, delay: 0.17 });
+    },
+    peek() { noise({ dur: 0.1, gain: 0.22, freq: 1500, sweepTo: 3000, q: 1.2, pan: 0.2 }); },
+    drillEnd() { run([523, 784], 0.09, { dur: 0.22 }); },
+    bar({ n = 0 } = {}) {
+      tone(300 + n * 90, { type: 'sawtooth', dur: 0.6, gain: 0.07, slide: 620 + n * 200 });
+      tone(880 + n * 220, { type: 'triangle', dur: 0.2, gain: 0.12, delay: 0.6 });
+    },
+    fanfare({ ovr = 0 } = {}) {
+      noise({ dur: 0.4, gain: 0.35, freq: 900, sweepTo: 120, type: 'lowpass', q: 0.7 });
+      tone(65, { dur: 0.5, gain: 0.4, slide: 40 });
+      run(ovr >= 70 ? [523, 659, 784, 1047, 1319] : ovr >= 50 ? [523, 659, 784, 1047] : [523, 659, 784], 0.1, { dur: 0.34, gain: 0.15, delay: 0.05 });
+    },
+    key() { tone(990, { type: 'triangle', dur: 0.04, gain: 0.07 }); },
+    submit() { run([784, 1047, 1568], 0.08, { dur: 0.18 }); },
+    error() { tone(220, { type: 'square', dur: 0.15, gain: 0.06 }); },
   };
 
   return {
@@ -169,11 +170,6 @@ export function createAudio() {
       if (!fn || !ready()) return;
       try { fn(opts); } catch { /* never let sound break the game */ }
     },
-    setMuted(m) {
-      muted = !!m;
-      if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : 0.55, ctx.currentTime, 0.02);
-    },
-    isMuted: () => muted,
     voiceCount: () => voices.size,
     dispose() {
       for (const v of [...voices]) finish(v);

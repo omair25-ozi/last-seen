@@ -1,71 +1,54 @@
-// Shared test helpers: simulated players driving the real Game state machine, and a fake canvas.
-import { Game } from '../src/game.js';
-import { createRng } from '../src/rng.js';
-import { publicView, predictIdeal, predictNaive, predictLinear, predictRandom, predictHuman } from '../src/players.js';
+// Shared test helpers.
+import { App } from '../src/app.js';
+import { Bot } from '../src/bots.js';
+import { createMemoryStorage } from '../src/leaderboard.js';
 
-export const STRATEGIES = {
-  ideal: (round) => predictIdeal(publicView(round)),
-  human: (round, rng) => predictHuman(publicView(round), rng),
-  linear: (round) => predictLinear(publicView(round)),
-  naive: (round) => predictNaive(publicView(round)),
-  random: (round, rng) => predictRandom(rng),
-};
+export const DT = 1 / 60;
+export const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
-// When a player commits: most of the ring, and always after the footstep ping.
-export function clickTime(round, rng, frac = 0.9) {
-  let t = round.tVis + round.tHid * (rng ? rng.range(frac - 0.1, frac + 0.05) : frac);
-  if (round.ping) t = Math.max(t, round.ping.t + 0.1);
-  return t;
-}
-
-// Play one full game through Game.update/click with a strategy. Returns the finished Game.
-export function playGame(seed, strategy, { dt = 1 / 30, rngSeed = 'player', game = null } = {}) {
-  const rng = createRng(`${rngSeed}|${seed}`);
-  const g = game || new Game({ seed });
-  g.start();
-  let plan = null;
-  let guard = 0;
-  while (g.phase !== 'over' && guard++ < 100000) {
-    g.update(dt);
-    if (g.phase === 'fog') {
-      if (!plan || plan.index !== g.roundIndex) {
-        const p = strategy(g.round, rng);
-        plan = { index: g.roundIndex, at: clickTime(g.round, rng), p };
-      }
-      if (plan.p && g.roundT >= plan.at) g.click(plan.p.x, plan.p.y);
-    } else if (g.phase === 'reveal' && g.phaseT > 1.0) {
-      g.click(0, 0);
-    }
+// Advance anything with update(dt) until cond() is true.
+export function runUntil(thing, cond, { dt = DT, max = 120 } = {}) {
+  for (let t = 0; t < max; t += dt) {
+    if (cond()) return;
+    thing.update(dt);
   }
-  if (g.phase !== 'over') throw new Error('game did not finish');
-  return g;
+  if (!cond()) throw new Error('condition never became true');
 }
 
-export function fakeContext() {
-  const noop = () => {};
-  const grad = { addColorStop: noop };
-  const store = {
-    measureText: (s) => ({ width: String(s).length * 12 }),
-    createRadialGradient: () => grad,
-    createLinearGradient: () => grad,
-    getImageData: () => ({ data: new Uint8ClampedArray(4) }),
-  };
-  return new Proxy(store, {
-    get(t, p) { return p in t ? t[p] : noop; },
-    set(t, p, v) { t[p] = v; return true; },
-  });
+export function makeApp(opts = {}) {
+  const storage = opts.storage || createMemoryStorage();
+  const app = new App({ storage, now: () => Date.UTC(2026, 11, 22, 12), ...opts });
+  app.boot();
+  return { app, storage };
+}
+
+export function tickFor(app, seconds, dt = DT) {
+  for (let t = 0; t < seconds; t += dt) app.tick(dt);
+}
+
+// Play the running session through the app, the way a fan does (clicks go through app.pointer).
+export function playThrough(app, skill, seed, { dt = DT, onTick = null } = {}) {
+  const bot = new Bot(app.session, skill, seed, (x, y) => app.pointer(x, y));
+  const kinds = [];
+  for (let n = 0; app.mode === 'play'; n++) {
+    if (n > 20000) throw new Error('session did not finish');
+    app.tick(dt);
+    if (app.mode === 'play') {
+      if (kinds.at(-1) !== app.session.kind) kinds.push(app.session.kind);
+      bot.act();
+    }
+    if (onTick) onTick();
+  }
+  return kinds;
 }
 
 export function fakeCanvas() {
-  const ctx = fakeContext();
+  const noop = () => {};
+  const grad = { addColorStop: noop };
+  const store = { createRadialGradient: () => grad, createLinearGradient: () => grad };
+  const ctx = new Proxy(store, {
+    get(t, p) { return p in t ? t[p] : noop; },
+    set(t, p, v) { t[p] = v; return true; },
+  });
   return { width: 1, height: 1, getContext: () => ctx };
-}
-
-export function mean(arr) {
-  return arr.reduce((a, b) => a + b, 0) / arr.length;
-}
-
-export function sd(arr) {
-  const m = mean(arr);
-  return Math.sqrt(arr.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, arr.length - 1));
 }

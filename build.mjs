@@ -1,4 +1,4 @@
-// Builds ONE offline file: dist/last-seen.html (HTML + CSS + all JS inlined, no network, no server).
+// Builds ONE offline file: dist/scouted.html (HTML + CSS + all JS inlined, no network, no server).
 // Zero dependencies: a tiny bundler that wraps each ES module in a function scope.
 //   node build.mjs
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
@@ -65,13 +65,13 @@ export async function bundle(entry) {
   return { js: `(() => {\n'use strict';\n${body}\n})();\n`, files: order.map((m) => relative(root, m.file).replace(/\\/g, '/')) };
 }
 
-export async function build({ out = join(root, 'dist', 'last-seen.html'), quiet = false } = {}) {
+export async function build({ out = join(root, 'dist', 'scouted.html'), quiet = false } = {}) {
   const t0 = performance.now();
   let html = await readFile(join(root, 'index.html'), 'utf8');
   const css = await readFile(join(root, 'styles.css'), 'utf8');
   const { js, files } = await bundle('src/main.js');
 
-  new vm.Script(js, { filename: 'last-seen.bundle.js' }); // throws on any syntax error
+  new vm.Script(js, { filename: 'scouted.bundle.js' }); // throws on any syntax error
 
   const cssTag = '<link rel="stylesheet" href="styles.css">';
   const jsTag = '<script type="module" src="src/main.js"></script>';
@@ -80,12 +80,14 @@ export async function build({ out = join(root, 'dist', 'last-seen.html'), quiet 
   html = html
     .replace(cssTag, () => `<style>\n${css}\n</style>`)
     .replace(jsTag, () => `<script>\n${safeJs}</script>`)
-    .replace('<html lang="en">', '<html lang="en">\n<!-- Last Seen v1 · single-file offline build · MIT License · Copyright (c) 2026 Mohammed Omair -->');
+    .replace('<html lang="en">', '<html lang="en">\n<!-- SCOUTED v2 · single-file offline build · MIT License · Copyright (c) 2026 Mohammed Omair -->');
 
   // Booth rule: nothing may be fetched. Only data: URIs are allowed in src/href.
   const external = [...html.matchAll(/\s(?:src|href)\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1]).filter((u) => !u.startsWith('data:') && !u.startsWith('#'));
   if (external.length) throw new Error(`build still references external files: ${external.join(', ')}`);
   if (/https?:\/\//i.test(html.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, ''))) throw new Error('build contains an http(s) URL');
+  const net = js.match(/\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts/);
+  if (net) throw new Error(`build contains a network call: ${net[0]}`);
 
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, html, 'utf8');

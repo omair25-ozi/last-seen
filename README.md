@@ -1,83 +1,60 @@
-# Last Seen
+# SCOUTED
 
-**The enemy vanished into the fog. Where is it now?**
+**Get scouted in 90 seconds.**
 
-Last Seen is a 70-second browser mini game about prediction under fog of war. You watch an enemy
-marker move on a top-down radar map. It goes dark. A ring counts how long it keeps moving.
-You click where it will be when the ring closes. Then the game shows where it really went.
+SCOUTED is an esports booth game. A fan walks up, clicks once, and plays three 25-second mouse-only drills.
+Then they get a pro-style **scouting card**: three ratings, an overall rating out of 99, a role and a tier.
+They add three initials, their card goes on the live leaderboard on a second screen, and the game resets
+itself for the next fan.
 
-Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Version 1.
+Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Version 2 (v1 was "Last Seen").
 
-> Independent fan project. Not made, endorsed or sponsored by Cloud9 or JetBrains.
-> All names, map art and sounds are original. No third-party game names, maps, characters or assets are used.
+> Fan-made booth game. Not affiliated with or endorsed by Cloud9 or JetBrains.
+> All art and sound is original and made in code. No third-party game names, maps, characters or assets are used.
 
 ---
 
-## How to play
+## How it plays
 
-1. **Watch it move.** A dot drops on the map every tick (0.25 s), so the gap between dots shows its speed.
-2. **It goes dark.** The ring at the last-seen point has one segment per tick it keeps moving.
-3. **Click where it will be when the ring closes.** One click per round. Ten rounds.
+Controls: **mouse only, left click.** Each drill opens with one icon, one word and up to four small words.
+There is no tutorial.
 
-Rule of thumb: *one ring segment = one dot gap, along the corridor.*
-
-The ten rounds ramp up:
-
-| Rounds | Name | What is new |
+| Drill | On screen | What it measures |
 |---|---|---|
-| 1-2 | OPEN LANE | Straight line, constant speed |
-| 3-4 | CORNERS | It follows the corridors round corners |
-| 5-6 | READ THE TARGET / LISTEN | A junction in the dark. Either it heads for the marked relay (shortest way), or a footstep ping (sound **and** a visible ring on the map) shows which branch it took |
-| 7-8 | SPEED TELL | A SPRINT ×1.5 or WALK ×0.5 tag appears before it vanishes |
-| 9-10 | TWO CONTACTS | Two enemies (orange circle, pink square). When the fog drops you are asked for one of them |
+| **FLICK** | CLICK THE TARGETS | **AIM**: reaction, accuracy, headshot share. Targets shrink (50 to 26 px) and die faster (1.3 to 0.6 s) |
+| **READ THE SMOKE** | SHOOT WHERE IT IS | **GAME SENSE**: an enemy runs into smoke, 3-2-1, shoot where it is *now*. Six reads: ghost visible, fainter ghost, two hidden, one that brakes, one that turns |
+| **HOLD** | SHOOT ONLY REAL PEEKS | **DISCIPLINE**: shadows, footsteps and shoulder jiggles try to bait a shot. Only a full peek counts |
 
-Every round is fair: a player who follows the rules can predict the exact spot (this is tested, see below).
+**The card**
 
-**Scoring:** up to 1,000 points with a smooth Gaussian falloff, +250 for a PERFECT (within half a body-length),
-and a streak bonus for consecutive hits. Grades: PERFECT, GREAT, GOOD, CLOSE, MISS.
-
-**End screen:** total score, title (ROOKIE, SCOUT, TRACKER, HUNTER, ORACLE), today's position, a per-round
-score card, and one personal insight worked out from your clicks, for example
-*"You click behind fast enemies: aim ~1 body-length further ahead"* or
-*"You guessed the wrong path at 2 of 2 junctions: watch the marked relay and the footstep ping."*
-
-### Controls
-
-| Input | Action |
-|---|---|
-| Click / tap | Play, place your guess, skip the reveal |
-| Space / Enter | Start, play again, skip the reveal |
-| Letter keys, Backspace, Enter | Initials (or use the on-screen keyboard) |
-| M | Sound on / off |
-| R | Reduced motion on / off (starts from the operating system setting) |
-| F | Fullscreen |
-| B | Open the second-screen leaderboard window |
+- OVR = rounded mean of the three ratings (each 0-99).
+- Role: highest rating wins. AIM = ENTRY FRAGGER, GAME SENSE = SHOT CALLER, DISCIPLINE = ANCHOR.
+  If the ratings are within 8 of each other: FLEX.
+- Tier: 0-49 ROOKIE, 50-69 RANKED, 70-84 SEMI-PRO, 85-99 PRO PROSPECT.
+- Real stats: reaction (from seeing a target to hitting it, FLICK and HOLD), FLICK accuracy, average smoke error, times baited.
+- One line against a pro benchmark. It is a **placeholder** ("SAMPLE PRO", 88 OVR), not a real player's score.
 
 ---
 
 ## Booth setup (no Wi-Fi needed)
 
-1. On any machine with Node 20+: `node build.mjs`. This writes **`dist/last-seen.html`**, one file with
-   everything inside (HTML, CSS, JavaScript, synthesised sounds). No server, no internet.
-2. Copy that one file to the booth laptop and double-click it (Chrome or Edge recommended). Press **F** for fullscreen.
-3. **Second monitor:** click **2ND SCREEN** (or press **B**). A window opens with `?screen=board`.
-   Drag it to the second monitor and press F11. It shows:
-   - the live leaderboard (today and all-time),
-   - the **crowd view**: every click made today on the most recent round, drawn as a heatmap against the
-     enemy's true position, plus the median miss,
-   - a live "NOW PLAYING · ROUND 4/10" ticker.
+1. On any machine with Node 20+: `node build.mjs`. This writes **`dist/scouted.html`**: one file with
+   everything inside. No server, no internet.
+2. **One screen:** copy that file to the booth laptop and double-click it (tested in Chrome). Click
+   **FULL SCREEN** (or press F).
+3. **Two screens:** click **2ND SCREEN** on the title screen (or press B). Drag the new window to the second
+   monitor and press F11. It shows today's top 10, the latest card, what is being played right now, today's
+   player count and today's average reaction. Both windows must be opened from the same file in the same browser.
+4. Between players nothing needs doing:
+   - the card returns to the title screen after 20 seconds without input,
+   - a run with no click for 12 seconds during a drill is dropped and nothing is saved,
+   - the TODAY board starts fresh at midnight by itself.
 
-   The two windows talk through `BroadcastChannel` and `localStorage` events, with a 1.5-second polling
-   fallback. Both must be opened from the same file path in the same browser.
-4. Between players nothing needs doing: the results screen returns to the attract demo after 20 seconds idle,
-   and every game starts from a fully reset state.
+**Same drills for everyone (tournaments):** add `?seed=finals` (any word) to the address. Everyone then gets
+identical drills and that seed has its own board. Without it, each player gets a new sequence, so people in
+the queue cannot learn the fakes by watching.
 
-**Daily seed:** everyone who plays on the same day gets the same ten rounds in the same order (the seed is the
-local date, for example `2026-12-22`). That is what makes the crowd heatmap meaningful. To run a custom
-challenge add `?seed=anything` to the address, for example `last-seen.html?seed=finals`.
-
-**Clearing the leaderboard:** scores live in the browser's localStorage under keys starting `lastseen.v1.`.
-Clear them from the browser's developer tools (Application, Local Storage) if you want a fresh board.
+**Clearing the leaderboard:** scores live in the browser's localStorage under keys starting `scouted.v1.`.
 
 ---
 
@@ -86,95 +63,35 @@ Clear them from the browser's developer tools (Application, Local Storage) if yo
 No dependencies. Node 20 or newer (tested on Node 24).
 
 ```bash
-node serve.mjs            # dev server: http://127.0.0.1:5173  (ES modules need http, not file://)
+node serve.mjs                  # dev server: http://127.0.0.1:5173 (ES modules need http, not file://)
 node --test "tests/*.test.js"   # or: npm test
-node build.mjs            # single offline file: dist/last-seen.html
+node build.mjs                  # single offline file: dist/scouted.html
 ```
-
-`index.html` loads `src/main.js` as ES modules, so open it through `serve.mjs`. The built
-`dist/last-seen.html` works straight from `file://`.
-
-### Code layout
 
 | File | What it does |
 |---|---|
-| `src/config.js` | Shared constants (map size, tick length, timings) |
-| `src/rng.js` | Seeded RNG, daily seed, `?seed=` |
-| `src/geom.js` | Polyline maths |
-| `src/map.js` | The corridor graph, mirrored variants, shortest paths |
-| `src/enemy.js` | Path walking and the speed profile |
-| `src/rounds.js` | Difficulty ramp and round generation (with fairness constraints) |
-| `src/scoring.js` | Points, grades, streaks, titles |
-| `src/insight.js` | Click analysis and the one personal tip |
-| `src/players.js` | Simulated players (also drive the attract-mode demo) |
-| `src/game.js` | One play-through as a pure state machine (`update(dt)`, `click(x, y)`) |
-| `src/app.js` | Booth state machine: attract, play, results, initials, idle reset |
-| `src/leaderboard.js` | Local leaderboard, bad-word filter, crowd clicks, storage caps |
-| `src/sync.js` | Cross-window messages, no network |
-| `src/render.js` | Canvas renderer (map units, scales to any screen) |
-| `src/audio.js` | WebAudio synth, self-cleaning voices |
-| `src/input.js`, `src/ui.js` | Pointer/keyboard, DOM overlays |
-| `src/board.js` | Second-screen mode |
-| `src/main.js` | Browser entry point |
+| `src/config.js` | Shared constants: 1920 x 1080 stage, timings, drill names |
+| `src/flick.js`, `src/smoke.js`, `src/hold.js` | The three drills, as pure seeded logic |
+| `src/session.js` | One run: intro, 3-2-1-GO, drill, for each drill |
+| `src/ratings.js` | Ratings, OVR, role, tier |
+| `src/bots.js` | Simulated players: calibrate the ratings, play the attract demo |
+| `src/app.js` | Booth state machine: attract, play, card, initials, idle and walk-away resets |
+| `src/leaderboard.js` | Local leaderboard, day stats, bad-word filter, storage caps, pro benchmark |
+| `src/sync.js`, `src/board.js` | Messages between windows; the second screen |
+| `src/render.js`, `src/audio.js` | Canvas art and effects; WebAudio sounds |
+| `src/ui.js`, `src/input.js`, `src/main.js` | Card and initials, mouse, browser entry point |
 
-All game logic (everything above `render.js` in the table) runs in Node with no DOM, which is how the tests
-play thousands of games.
+Everything a drill does advances through `update(dt)` from a seed: no timers, no DOM. That is how the tests
+play thousands of sessions, and results are measured in stage pixels, so they do not depend on the monitor.
 
-### Tests
+Test results, the bot table and soak numbers are in [BUILD_LOG.md](BUILD_LOG.md).
 
-`node --test "tests/*.test.js"` runs 42 tests. Results from the v1 run on 22 Dec 2026 (Node 24, Windows 11):
+## Known limits
 
-- **Determinism:** same seed gives identical rounds, paths and positions; 400 seeds generate every planned
-  round type with zero fallbacks.
-- **Fairness:** a predictor that only sees what is on screen (dots, ring, tag, relay, ping) and follows the
-  rules lands within 0.000000 map units of the true position on all 3,600 enemies across 300 seeds.
-- **Scoring:** monotonic in distance, bounded 0 to 1,250 per round, integer.
-- **Skill matters** (200 daily seeds each, full games through the real state machine, max 14,000):
-
-  | Simulated player | Mean total | SD |
-  |---|---:|---:|
-  | Ideal (knows every rule) | 14,000 | 0 |
-  | Expert human model (8% distance error, 10-unit click jitter) | 11,329 | 714 |
-  | Straight-line guesser (knows speed, ignores walls) | 4,898 | 995 |
-  | Naive (clicks the last-seen point) | 936 | 89 |
-  | Random clicker | 349 | 285 |
-
-  Ideal is 15x naive; naive is 2.7x random.
-- **Insight:** constructed click patterns produce the right tip (behind on fast enemies, wrong junction,
-  ignored speed tag, wrong contact, aimed through walls, too late, praise).
-- **Leaderboard:** sort, top-10 limit, daily filter, bad-word filter, size caps, corrupted storage.
-- **Soak:** 500 full games back to back through the booth state machine (attract, play, results, initials,
-  20 s idle reset), with the real renderer drawing into a fake canvas: no exceptions, listener counts constant,
-  zero timers created, particles capped at 180 (peak 70), storage flat once its caps are reached (about 80 KB),
-  heap about 14 MB at the end. 1.1 million frames (10.3 hours of play) in about 7 seconds.
-- **Build:** one HTML file, no external references, bundle parses.
-
----
-
-## Design notes
-
-- **The skill is real.** Competitive players constantly predict where an enemy is from the last thing they
-  saw or heard: speed, corridors, objectives, footsteps, rotations. Last Seen isolates that one skill into a
-  ten-click test, and the end-screen insight turns a score into something you can practise.
-- **Learnable rule, no tutorial.** The dots and the ring use the same unit (one tick), so "count the segments,
-  step that many dot gaps along the corridor" is enough to be perfect. The reveal draws the hidden path with one
-  hollow dot per segment, so players learn the rule from the first miss.
-- **Fair by construction.** Round generation rejects any layout where the answer is not predictable from what is
-  on screen (no hidden coin-flip junctions, junction choices must be clearly shortest, pings fire early enough
-  to react). The fairness test proves it on every generated round.
-- **Fast and booth-friendly.** About 6-7 seconds per round, 10 rounds, one click each. Attract demo, 20 s idle
-  reset, no timers or listeners that can leak, single offline file.
-- **Daily seed + crowd view.** Everyone gets the same rounds on the same day, so the second screen can show
-  "where the crowd thought it was" against the truth. That is a talking point for people waiting in line.
-- **Accessible.** Colour-blind-safe palette (orange vs sky blue vs pink) plus shape differences (circle vs square)
-  and names in prompts; every sound cue (the footstep ping) has a matching visual ring; reduced-motion mode;
-  mouse, touch and keyboard; text sized to read from 2 m on a 1080p monitor.
-
-## Known limits (v1)
-
-- One map layout ("FOUNDRY") with four mirrored variants chosen by the daily seed.
+- Ratings are calibrated against simulated players, not yet against real ones.
 - The bad-word filter is a short fixed list of 3-letter strings.
 - The leaderboard is local to one browser on one machine (by design: no network).
+- Built for a mouse. Touch is not supported or tested.
 
 ## License
 

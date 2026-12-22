@@ -40,7 +40,7 @@ export function createRng(seed) {
   };
 }
 
-// Local calendar date as YYYY-MM-DD: everyone playing on the same day gets the same rounds.
+// Local calendar date as YYYY-MM-DD: the TODAY board is keyed by it.
 export function dailySeed(date = new Date()) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -48,9 +48,9 @@ export function dailySeed(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
-// ?seed=abc overrides the daily seed (letters, digits, dash, underscore; max 32 chars).
-export function resolveSeed(search = '', date = new Date()) {
+// ?seed=abc fixes the challenge: every run is identical and has its own board
+// (letters, digits, dash, underscore; max 32 chars). Returns null for a normal day.
+export function fixedSeed(search = '') {
   const s = new URLSearchParams(search).get('seed');
-  if (s && /^[\w-]{1,32}$/.test(s)) return s;
-  return dailySeed(date);
+  return s && /^[\w-]{1,32}$/.test(s) ? s : null;
 }

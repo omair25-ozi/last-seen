@@ -1,14 +1,15 @@
-// Local leaderboard + crowd clicks, stored in localStorage (or any getItem/setItem store).
-// No network: a second window on the same machine reads the same storage.
-import { STORAGE_PREFIX } from './config.js';
+// Local leaderboard, today's booth stats and the pro benchmark, stored in localStorage (or any
+// getItem/setItem store). No network: a second window on the same machine reads the same storage.
+import { STORAGE_PREFIX, DEFAULT_BENCHMARK } from './config.js';
 
 export const SCORES_KEY = `${STORAGE_PREFIX}scores`;
-export const CROWD_KEY = `${STORAGE_PREFIX}crowd`;
+export const STATS_KEY = `${STORAGE_PREFIX}stats`;
+export const BENCHMARK_KEY = `${STORAGE_PREFIX}benchmark`;
+export const LIVE_KEY = `${STORAGE_PREFIX}live`;
 export const REV_KEY = `${STORAGE_PREFIX}rev`;
 
 export const MAX_SCORES = 300;
-export const MAX_CLICKS_PER_ROUND = 400;
-export const MAX_TOTALS = 1000;
+export const MAX_RANKS = 1000;
 export const MAX_SEEDS = 3;
 
 // Simple 3-letter filter. Not exhaustive; enough for a public booth.
@@ -28,9 +29,9 @@ export function isAllowedInitials(str) {
   return s.length === 3 && s === String(str) && !BLOCKED.has(s);
 }
 
-// Highest score first; ties go to whoever got there first.
+// Highest OVR first, then total raw points, then whoever got there first.
 export function sortEntries(entries) {
-  return entries.slice().sort((a, b) => b.s - a.s || a.t - b.t);
+  return entries.slice().sort((a, b) => b.o - a.o || b.p - a.p || a.t - b.t);
 }
 
 export function topN(entries, { seed = null, n = 10 } = {}) {
@@ -51,7 +52,7 @@ export function pruneEntries(entries) {
   return sorted.filter((e) => keep.has(e)).slice(0, MAX_SCORES + 60);
 }
 
-function readJSON(storage, key, fallback) {
+export function readJSON(storage, key, fallback) {
   try {
     const raw = storage.getItem(key);
     if (!raw) return fallback;
@@ -84,6 +85,9 @@ export function createMemoryStorage() {
   };
 }
 
+// Entry: i initials, o OVR, p raw points, r role key, g [aim, sense, discipline], seed = the day, t time.
+const validEntry = (e) => e && typeof e.i === 'string' && Number.isFinite(e.o) && Number.isFinite(e.p) && Number.isFinite(e.t);
+
 export function createLeaderboard(storage) {
   let cacheRaw = null;
   let cache = [];
@@ -93,22 +97,23 @@ export function createLeaderboard(storage) {
     if (raw === cacheRaw) return cache;
     cacheRaw = raw;
     const v = readJSON(storage, SCORES_KEY, []);
-    cache = Array.isArray(v) ? v.filter((e) => e && typeof e.s === 'number' && typeof e.i === 'string') : [];
+    cache = Array.isArray(v) ? v.filter(validEntry) : [];
     return cache;
   }
   return {
     all: () => load().slice(),
     top: (opts) => topN(load(), opts),
-    // 1-based position this score would take on a seed's board.
-    positionFor(score, seed) {
-      const list = load().filter((e) => !seed || e.seed === seed);
-      return list.filter((e) => e.s > score).length + 1;
+    latest(seed) {
+      return load().reduce((a, e) => (e.seed === seed && (!a || e.t >= a.t) ? e : a), null);
     },
-    add({ initials, score, seed, t = Date.now() }) {
+    add({ initials, ovr, points, role, ratings, seed, t = Date.now() }) {
       if (!isAllowedInitials(initials)) return null;
-      const entry = { i: initials, s: Math.max(0, Math.round(score)), seed: String(seed), t, id: `${t}-${Math.random().toString(36).slice(2, 8)}` };
-      const next = pruneEntries([...load(), entry]);
-      writeJSON(storage, SCORES_KEY, next);
+      const entry = {
+        i: initials, o: ovr, p: Math.max(0, Math.round(points)), r: role,
+        g: [ratings.aim, ratings.sense, ratings.discipline],
+        seed: String(seed), t, id: `${t}-${Math.random().toString(36).slice(2, 8)}`,
+      };
+      writeJSON(storage, SCORES_KEY, pruneEntries([...load(), entry]));
       return entry;
     },
     clear() {
@@ -117,52 +122,56 @@ export function createLeaderboard(storage) {
   };
 }
 
-// Everyone's clicks per round for the current seed(s): powers the crowd heatmap on the second screen.
-export function createCrowd(storage) {
+// Small per-day totals for the second screen: players, average reaction, and every saved result as one
+// number, so "you are #N of M" stays right even after the leaderboard itself has been pruned.
+const rankKey = (ovr, points) => ovr * 1e5 + Math.min(99999, Math.max(0, Math.round(points)));
+
+export function createDayStats(storage) {
+  const empty = () => ({ players: 0, msSum: 0, msN: 0, saved: 0, ranks: [], updated: 0 });
   function load() {
-    const v = readJSON(storage, CROWD_KEY, null);
-    return v && typeof v === 'object' && v.seeds ? v : { seeds: {} };
+    const v = readJSON(storage, STATS_KEY, null);
+    return v && typeof v === 'object' && v.days && typeof v.days === 'object' ? v : { days: {} };
   }
-  function bucket(data, seed) {
-    if (!data.seeds[seed]) data.seeds[seed] = { rounds: [], totals: [], updated: 0 };
-    return data.seeds[seed];
-  }
-  function save(data) {
-    const keys = Object.keys(data.seeds).sort((a, b) => data.seeds[b].updated - data.seeds[a].updated);
-    for (const k of keys.slice(MAX_SEEDS)) delete data.seeds[k];
-    writeJSON(storage, CROWD_KEY, data);
+  function change(day, t, fn) {
+    const data = load();
+    const d = { ...empty(), ...data.days[day] };
+    if (!Array.isArray(d.ranks)) d.ranks = [];
+    const out = fn(d);
+    d.updated = t;
+    data.days[day] = d;
+    const keys = Object.keys(data.days).sort((a, b) => data.days[b].updated - data.days[a].updated);
+    for (const k of keys.slice(MAX_SEEDS)) delete data.days[k];
+    writeJSON(storage, STATS_KEY, data);
+    return out;
   }
   return {
-    get(seed) {
-      const b = load().seeds[seed];
-      return b ? b : { rounds: [], totals: [], updated: 0 };
+    get(day) {
+      const d = { ...empty(), ...load().days[day] };
+      return { players: d.players, saved: d.saved, reactionMs: d.msN ? Math.round(d.msSum / d.msN) : null };
     },
-    addClick(seed, roundIndex, x, y, points, t = Date.now()) {
-      const data = load();
-      const b = bucket(data, seed);
-      while (b.rounds.length <= roundIndex) b.rounds.push([]);
-      const list = b.rounds[roundIndex];
-      list.push([Math.round(x), Math.round(y), Math.round(points)]);
-      if (list.length > MAX_CLICKS_PER_ROUND) list.splice(0, list.length - MAX_CLICKS_PER_ROUND);
-      b.updated = t;
-      b.last = { round: roundIndex, x: Math.round(x), y: Math.round(y), t };
-      save(data);
+    addPlayer(day, reactionMs, t = Date.now()) {
+      change(day, t, (d) => {
+        d.players++;
+        if (Number.isFinite(reactionMs)) { d.msSum += reactionMs; d.msN++; }
+      });
     },
-    addTotal(seed, total, t = Date.now()) {
-      const data = load();
-      const b = bucket(data, seed);
-      b.totals.push(Math.round(total));
-      if (b.totals.length > MAX_TOTALS) b.totals.splice(0, b.totals.length - MAX_TOTALS);
-      b.updated = t;
-      save(data);
-    },
-    // Share of today's finished runs that this score beats (0..100), or null if it is the first.
-    percentile(seed, total) {
-      const b = load().seeds[seed];
-      if (!b || b.totals.length < 2) return null;
-      const others = b.totals.length - 1; // this run is already stored
-      const below = b.totals.filter((s) => s < total).length;
-      return Math.round((below / others) * 100);
+    // Records a saved result and returns { position, total } for today.
+    addSaved(day, ovr, points, t = Date.now()) {
+      return change(day, t, (d) => {
+        const key = rankKey(ovr, points);
+        const position = d.ranks.filter((k) => k >= key).length + 1; // equal results: the earlier one stays ahead
+        d.ranks.push(key);
+        if (d.ranks.length > MAX_RANKS) d.ranks.splice(0, d.ranks.length - MAX_RANKS);
+        d.saved++;
+        return { position, total: d.saved };
+      });
     },
   };
+}
+
+// The pro row on the card. Booth staff will be able to set a real one in a later task.
+export function readBenchmark(storage) {
+  const v = readJSON(storage, BENCHMARK_KEY, null);
+  if (v && typeof v.label === 'string' && Number.isInteger(v.ovr) && v.ovr >= 0 && v.ovr <= 99) return { label: v.label.slice(0, 40), ovr: v.ovr };
+  return { ...DEFAULT_BENCHMARK };
 }

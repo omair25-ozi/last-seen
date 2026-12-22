@@ -1,10 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sanitizeInitials, isAllowedInitials, sortEntries, topN, pruneEntries,
-  createLeaderboard, createCrowd, createMemoryStorage,
-  SCORES_KEY, CROWD_KEY, MAX_SCORES, MAX_CLICKS_PER_ROUND, MAX_SEEDS,
+  sanitizeInitials, isAllowedInitials, sortEntries, topN, pruneEntries, readBenchmark,
+  createLeaderboard, createDayStats, createMemoryStorage,
+  SCORES_KEY, STATS_KEY, MAX_SCORES, MAX_RANKS, MAX_SEEDS,
 } from '../src/leaderboard.js';
+
+const row = (i, o, p, t, seed = 'd') => ({ i, o, p, t, seed, r: 'aim', g: [o, o, o], id: `${i}${t}` });
+const add = (lb, initials, ovr, points, seed, t) => lb.add({ initials, ovr, points, role: 'aim', ratings: { aim: 1, sense: 2, discipline: 3 }, seed, t });
 
 test('initials: uppercase letters only, exactly 3, bad words blocked', () => {
   assert.equal(sanitizeInitials('a1b-c d'), 'ABC');
@@ -16,71 +19,82 @@ test('initials: uppercase letters only, exactly 3, bad words blocked', () => {
   for (const bad of ['ASS', 'FUK', 'KKK', 'NAZ']) assert.equal(isAllowedInitials(bad), false, bad);
 });
 
-test('sort: highest first, ties go to the earlier run', () => {
-  const s = sortEntries([{ i: 'AAA', s: 10, t: 3 }, { i: 'BBB', s: 30, t: 2 }, { i: 'CCC', s: 10, t: 1 }]);
-  assert.deepEqual(s.map((e) => e.i), ['BBB', 'CCC', 'AAA']);
+test('sort: OVR first, then raw points, then the earlier run', () => {
+  const s = sortEntries([row('AAA', 70, 100, 3), row('BBB', 80, 10, 4), row('CCC', 70, 200, 5), row('DDD', 70, 100, 1)]);
+  assert.deepEqual(s.map((e) => e.i), ['BBB', 'CCC', 'DDD', 'AAA']);
 });
 
 test('topN: limit 10 and daily filter', () => {
-  const entries = [];
-  for (let i = 0; i < 30; i++) entries.push({ i: 'AAA', s: i * 10, t: i, seed: i % 2 ? 'day1' : 'day2' });
-  const all = topN(entries, { n: 10 });
-  assert.equal(all.length, 10);
-  assert.equal(all[0].s, 290);
-  const d1 = topN(entries, { seed: 'day1', n: 10 });
-  assert.ok(d1.every((e) => e.seed === 'day1'));
-  assert.equal(d1[0].s, 290);
+  const entries = Array.from({ length: 30 }, (_, i) => row('AAA', i, 0, i, i % 2 ? 'day1' : 'day2'));
+  assert.equal(topN(entries, { n: 10 }).length, 10);
+  assert.equal(topN(entries, { n: 10 })[0].o, 29);
+  const d2 = topN(entries, { seed: 'day2', n: 10 });
+  assert.ok(d2.every((e) => e.seed === 'day2'));
+  assert.equal(d2[0].o, 28);
   assert.equal(topN(entries, { seed: 'nope' }).length, 0);
 });
 
-test('leaderboard store: add, reject bad initials, position, bounded size', () => {
-  const st = createMemoryStorage();
-  const lb = createLeaderboard(st);
-  assert.equal(lb.add({ initials: 'FUK', score: 999, seed: 'd', t: 1 }), null);
-  assert.ok(lb.add({ initials: 'ABC', score: 500, seed: 'd', t: 2 }));
-  assert.ok(lb.add({ initials: 'XYZ', score: 900, seed: 'd', t: 3 }));
-  assert.ok(lb.add({ initials: 'OLD', score: 950, seed: 'yesterday', t: 1 }));
+test('leaderboard store: add, reject bad initials, latest, bounded size', () => {
+  const lb = createLeaderboard(createMemoryStorage());
+  assert.equal(add(lb, 'FUK', 99, 1, 'd', 1), null);
+  assert.ok(add(lb, 'ABC', 50, 1, 'd', 5));
+  assert.ok(add(lb, 'XYZ', 90, 1, 'd', 3));
+  assert.ok(add(lb, 'OLD', 95, 1, 'yesterday', 1));
   assert.deepEqual(lb.top({ seed: 'd' }).map((e) => e.i), ['XYZ', 'ABC']);
   assert.deepEqual(lb.top({}).map((e) => e.i), ['OLD', 'XYZ', 'ABC']);
-  assert.equal(lb.positionFor(700, 'd'), 2);
-  assert.equal(lb.positionFor(1000, null), 1);
-  for (let i = 0; i < 1000; i++) lb.add({ initials: 'BOT', score: i, seed: `s${i % 7}`, t: 10 + i });
+  assert.equal(lb.latest('d').i, 'ABC');
+  assert.deepEqual(lb.latest('d').g, [1, 2, 3]);
+  assert.equal(lb.latest('nope'), null);
+  for (let i = 0; i < 1000; i++) add(lb, 'BOT', i % 95, i, `s${i % 7}`, 10 + i);
   assert.ok(lb.all().length <= MAX_SCORES + 60, `store grew to ${lb.all().length}`);
-  assert.equal(lb.top({})[0].s, 999);
+  assert.equal(lb.top({})[0].i, 'OLD');
 });
 
-test('prune keeps each day\'s top 20 even if they are not all-time best', () => {
+test("prune keeps each day's top 20 even if they are not all-time best", () => {
   const entries = [];
-  for (let i = 0; i < 400; i++) entries.push({ i: 'AAA', s: 1000 + i, t: i, seed: 'big' });
-  for (let i = 0; i < 5; i++) entries.push({ i: 'LOW', s: i, t: 1000 + i, seed: 'small' });
-  const kept = pruneEntries(entries);
-  assert.equal(kept.filter((e) => e.seed === 'small').length, 5);
+  for (let i = 0; i < 400; i++) entries.push(row('AAA', 90, i, i, 'big'));
+  for (let i = 0; i < 5; i++) entries.push(row('LOW', i, 0, 1000 + i, 'small'));
+  assert.equal(pruneEntries(entries).filter((e) => e.seed === 'small').length, 5);
+});
+
+test('today you are #N of M: right order, and right after the leaderboard was pruned', () => {
+  const s = createDayStats(createMemoryStorage());
+  assert.deepEqual(s.addSaved('d', 70, 500, 1), { position: 1, total: 1 });
+  assert.deepEqual(s.addSaved('d', 80, 100, 2), { position: 1, total: 2 });
+  assert.deepEqual(s.addSaved('d', 70, 600, 3), { position: 2, total: 3 });
+  assert.deepEqual(s.addSaved('d', 70, 500, 4), { position: 4, total: 4 }, 'a tie goes behind the earlier run');
+  assert.deepEqual(s.addSaved('other', 1, 1, 5), { position: 1, total: 1 });
+  for (let i = 0; i < 500; i++) s.addSaved('d', 90, i, 10 + i);
+  assert.deepEqual(s.addSaved('d', 0, 0, 999), { position: 505, total: 505 });
+});
+
+test('day stats: players, average reaction, capped size and days', () => {
+  const st = createMemoryStorage();
+  const s = createDayStats(st);
+  s.addPlayer('d', 300, 1);
+  s.addPlayer('d', 401, 2);
+  s.addPlayer('d', null, 3);
+  assert.deepEqual(s.get('d'), { players: 3, saved: 0, reactionMs: 351 });
+  assert.deepEqual(s.get('none'), { players: 0, saved: 0, reactionMs: null });
+  for (let i = 0; i < MAX_RANKS + 50; i++) s.addSaved('d', 50, i, i);
+  for (let i = 0; i < MAX_SEEDS + 3; i++) s.addPlayer(`day-${i}`, 300, 5000 + i);
+  const raw = JSON.parse(st.getItem(STATS_KEY));
+  assert.equal(Object.keys(raw.days).length, MAX_SEEDS);
+  s.addSaved('day-5', 1, 1, 9000);
+  const big = createDayStats(st);
+  for (let i = 0; i < MAX_RANKS + 50; i++) big.addSaved('day-5', 50, i, 9001 + i);
+  assert.equal(JSON.parse(st.getItem(STATS_KEY)).days['day-5'].ranks.length, MAX_RANKS);
 });
 
 test('corrupted storage never crashes', () => {
   const st = createMemoryStorage();
   st.setItem(SCORES_KEY, '{not json');
-  st.setItem(CROWD_KEY, '42');
-  const lb = createLeaderboard(st);
-  assert.deepEqual(lb.top({}), []);
-  const crowd = createCrowd(st);
-  assert.deepEqual(crowd.get('x').rounds, []);
-  crowd.addClick('x', 0, 1, 2, 3);
-  assert.equal(crowd.get('x').rounds[0].length, 1);
-});
-
-test('crowd store: capped clicks per round, capped seeds, percentile', () => {
-  const st = createMemoryStorage();
-  const crowd = createCrowd(st);
-  for (let i = 0; i < MAX_CLICKS_PER_ROUND + 50; i++) crowd.addClick('today', 3, i, i, 100, 1000 + i);
-  assert.equal(crowd.get('today').rounds[3].length, MAX_CLICKS_PER_ROUND);
-  assert.equal(crowd.get('today').rounds[3][0][0], 50, 'oldest clicks dropped first');
-  for (let s = 0; s < MAX_SEEDS + 3; s++) crowd.addTotal(`seed-${s}`, 100, 5000 + s);
-  const raw = JSON.parse(st.getItem(CROWD_KEY));
-  assert.ok(Object.keys(raw.seeds).length <= MAX_SEEDS);
-  const c2 = createCrowd(createMemoryStorage());
-  for (const v of [100, 200, 300, 400]) c2.addTotal('d', v);
-  assert.equal(c2.percentile('d', 400), 100);
-  assert.equal(c2.percentile('d', 100), 0);
-  assert.equal(createCrowd(createMemoryStorage()).percentile('none', 5), null);
+  assert.deepEqual(createLeaderboard(st).top({}), []);
+  st.setItem(SCORES_KEY, '[1,null,{"i":"ABC"},{"i":"ABC","o":5,"p":1,"t":1}]');
+  assert.equal(createLeaderboard(st).top({}).length, 1);
+  for (const bad of ['42', '{"days":[]}', '{"days":{"x":{"ranks":7}}}', 'nope']) {
+    st.setItem(STATS_KEY, bad);
+    assert.deepEqual(createDayStats(st).addSaved('x', 50, 5, 1), { position: 1, total: 1 }, bad);
+  }
+  assert.equal(readBenchmark(st).ovr, 88);
 });

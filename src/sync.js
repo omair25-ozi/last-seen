@@ -24,7 +24,7 @@ export function createSync({ storage = null, win = null } = {}) {
 
   try {
     if (typeof BroadcastChannel !== 'undefined') {
-      bc = new BroadcastChannel('last-seen-v1');
+      bc = new BroadcastChannel('scouted-v1');
       bc.onmessage = (ev) => deliver(ev.data);
     }
   } catch {

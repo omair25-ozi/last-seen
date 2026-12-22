@@ -36,5 +36,5 @@ createServer(async (req, res) => {
     res.writeHead(404, { 'Content-Type': 'text/plain' }).end('not found');
   }
 }).listen(port, '127.0.0.1', () => {
-  console.log(`Last Seen dev server: http://127.0.0.1:${port}/  (second screen: http://127.0.0.1:${port}/?screen=board)`);
+  console.log(`SCOUTED dev server: http://127.0.0.1:${port}/  (second screen: http://127.0.0.1:${port}/?screen=board)`);
 });

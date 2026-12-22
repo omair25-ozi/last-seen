@@ -1,41 +1,51 @@
-// Booth-level state machine:  attract (demo loop) -> play -> results -> attract.
+// Booth state machine:  attract (bot demo loop) -> play (three drills) -> card -> attract.
 // No DOM and no setTimeout: idle timers are counters advanced by tick(dt), so nothing can leak.
 import { Emitter } from './emitter.js';
-import { Game } from './game.js';
-import { createRng } from './rng.js';
-import { publicView, predictHuman } from './players.js';
-import { createLeaderboard, createCrowd, sanitizeInitials, isAllowedInitials, BLOCKED } from './leaderboard.js';
-import { RESULTS_IDLE, REVEAL_TIME } from './config.js';
+import { Session } from './session.js';
+import { Bot, BOTS } from './bots.js';
+import { dailySeed } from './rng.js';
+import { createLeaderboard, createDayStats, readBenchmark, sanitizeInitials, isAllowedInitials, LIVE_KEY } from './leaderboard.js';
+import { RESULTS_IDLE, ABANDON_IDLE, CARD_BARS, CARD_OVR, CARD_DONE } from './config.js';
 
 const NULL_AUDIO = { sfx() {}, ensure() {} };
 const DEMO_SEEDS = 6;
+const SKIP_AFTER = 1; // card seconds before a click may skip the reveal (stops leftover drill clicks)
 
-function freshEntry() {
-  return { letters: '', submitted: false, skipped: false, error: '', entry: null };
-}
+const freshEntry = () => ({ letters: '', closed: false, error: '', saved: null, rank: null });
 
 export class App {
-  constructor({ seed, storage, sync = null, audio = null, now = () => Date.now() }) {
-    this.seed = String(seed);
+  // seed: a fixed challenge seed (?seed=...). Leave it out for a normal booth day: the TODAY board follows
+  // the calendar and every player gets a fresh sequence, so the queue cannot learn the fakes by watching.
+  constructor({ seed = null, storage, sync = null, audio = null, now = () => Date.now() }) {
+    this.fixedSeed = seed;
     this.storage = storage;
     this.sync = sync;
     this.audio = audio || NULL_AUDIO;
     this.now = now;
     this.events = new Emitter();
     this.leaderboard = createLeaderboard(storage);
-    this.crowd = createCrowd(storage);
+    this.stats = createDayStats(storage);
     this.mode = 'attract';
-    this.game = null;
+    this.session = null;
     this.demo = null;
+    this.demoBot = null;
     this.demoIndex = 0;
-    this.demoPlan = null;
-    this.demoRng = createRng('demo-ai');
+    this.starts = 0;
     this.idleT = 0;
+    this.cardT = 0;
+    this.cardStep = 0;
     this.entry = freshEntry();
     this.tab = 'day';
-    this.summary = null;
-    this.gamesPlayed = 0;
+    this.report = null;
+    this.day = this._today();
+  }
+
+  _today() { return this.fixedSeed || dailySeed(new Date(this.now())); }
+
+  // Call once listeners are attached.
+  boot() {
     this._newDemo();
+    this._setMode('attract');
   }
 
   // ---------- modes ----------
@@ -48,133 +58,143 @@ export class App {
 
   startGame() {
     if (this.mode === 'play') return false;
-    this._disposeGame();
-    this._disposeDemo();
+    this._dropDemo();
+    this._dropSession();
+    this.day = this._today();
     this.entry = freshEntry();
-    this.summary = null;
+    this.report = null;
     this.tab = 'day';
-    this.game = new Game({ seed: this.seed });
-    this._wireGame(this.game);
+    this.starts++;
+    const seed = this.fixedSeed || `${this.day}#${this.stats.get(this.day).players}.${this.starts}`;
+    this.session = new Session({ seed });
+    this._wire(this.session);
+    this.events.emit('session', { session: this.session });
     this._setMode('play');
     this.audio.sfx('start');
-    this.game.start();
+    this.session.start();
     return true;
   }
 
   toAttract() {
-    this._disposeGame();
+    this._dropSession();
+    this.day = this._today();           // a booth left on overnight rolls over to the new day by itself
     this.entry = freshEntry();
-    this.summary = null;
+    this.report = null;
     this.tab = 'day';
     if (!this.demo) this._newDemo();
     this._setMode('attract');
   }
 
-  _disposeGame() {
-    if (this.game) this.game.dispose();
-    this.game = null;
+  _dropSession() {
+    if (this.session) this.session.dispose();
+    this.session = null;
   }
 
-  _disposeDemo() {
+  _dropDemo() {
     if (this.demo) this.demo.dispose();
     this.demo = null;
-    this.demoPlan = null;
+    this.demoBot = null;
   }
 
-  _wireGame(game) {
-    const ev = game.events;
+  _newDemo() {
+    this._dropDemo();
+    const seed = `demo-${this.demoIndex++ % DEMO_SEEDS}`;
+    this.demo = new Session({ seed, short: true });
+    this.demoBot = new Bot(this.demo, BOTS.good, seed);
+    this.events.emit('session', { session: this.demo });
+    this.demo.start();
+  }
+
+  _wire(session) {
+    const ev = session.events;
     const a = this.audio;
-    ev.on('roundStart', ({ index }) => { a.sfx('round'); this.events.emit('roundStart', { index, round: game.round }); this._live(); });
-    ev.on('visible', () => a.sfx('appear'));
-    ev.on('blip', () => a.sfx('blip'));
-    ev.on('fog', ({ round }) => { a.sfx('fog'); this.events.emit('fog', { round }); });
-    ev.on('tick', ({ left }) => a.sfx('tick', { left }));
-    ev.on('ping', ({ ping }) => a.sfx('ping', { pan: ping.pan }));
-    ev.on('ringClosed', () => a.sfx('ringClosed'));
-    ev.on('result', ({ result, round }) => {
-      if (result.late) a.sfx('late');
-      else { a.sfx('lock'); a.sfx('grade', { grade: result.grade, streak: result.streak, delay: 0.55 }); }
-      if (result.click) {
-        this.crowd.addClick(this.seed, round.index, result.click.x, result.click.y, result.points, this.now());
-        this._post('click', { seed: this.seed, round: round.index, x: result.click.x, y: result.click.y, points: result.points });
-      }
-      this.events.emit('result', { result, round });
-      this._live();
+    ev.on('intro', () => { a.sfx('intro'); this._live(); });
+    ev.on('count', ({ left }) => a.sfx('beep', { high: left === 0 }));
+    ev.on('drillStart', () => { this.idleT = 0; });
+    ev.on('drillEnd', () => a.sfx('drillEnd'));
+    ev.on('expired', () => a.sfx('expired'));
+    ev.on('beat', () => a.sfx('beep'));
+    ev.on('now', () => a.sfx('beep', { high: true }));
+    ev.on('enterSmoke', () => a.sfx('swallow'));
+    ev.on('ripple', ({ x }) => a.sfx('footstep', { pan: x / 960 - 1 }));
+    ev.on('reveal', () => a.sfx('burst'));
+    ev.on('tell', ({ event }) => { if (event.kind === 'step') a.sfx('footstep', { pan: 0.3 }); });
+    ev.on('peek', () => a.sfx('peek'));
+    ev.on('missed', () => a.sfx('miss'));
+    ev.on('shot', (s) => {
+      a.sfx('shot');
+      if (s.kind === 'hit') a.sfx('hit', { big: s.label === 'HEADSHOT' || s.label === 'BULLSEYE' });
+      else if (s.kind === 'miss' || s.kind === 'late') a.sfx('miss');
+      else a.sfx('early');
     });
-    ev.on('over', ({ summary }) => this._onOver(summary));
+    ev.on('over', ({ report }) => this._onOver(report));
   }
 
-  _onOver(summary) {
-    this.gamesPlayed++;
-    this.crowd.addTotal(this.seed, summary.total, this.now());
-    this.summary = {
-      ...summary,
-      position: this.leaderboard.positionFor(summary.total, this.seed),
-      percentile: this.crowd.percentile(this.seed, summary.total),
-    };
-    this.audio.sfx('over', { rank: summary.rank });
-    this._post('over', { seed: this.seed, total: summary.total });
-    this._setMode('results');
-    this.events.emit('over', { summary: this.summary });
+  _onOver(report) {
+    const t = this.now();
+    this.stats.addPlayer(this.day, report.stats.reactionMs, t);
+    this.report = { ...report, benchmark: readBenchmark(this.storage) };
+    this.cardT = 0;
+    this.cardStep = 0;
+    this._post('over', { seed: this.day });
+    this._setMode('card');
+    this.events.emit('card', { report: this.report });
   }
 
-  // ---------- per-frame ----------
+  // ---------- per frame ----------
   tick(dt) {
-    if (this.mode === 'attract') this._tickDemo(dt);
-    else if (this.mode === 'play' && this.game) this.game.update(dt);
-    else if (this.mode === 'results') {
+    if (this.mode === 'attract') {
+      if (!this.demo) return;
+      this.demo.update(dt);
+      this.demoBot.act();
+      if (!this.demo.active) this._newDemo();
+    } else if (this.mode === 'play') {
+      const s = this.session;
+      s.update(dt);
+      if (this.mode === 'play' && s.phase === 'drill') {
+        this.idleT += dt;
+        if (this.idleT >= ABANDON_IDLE) this.toAttract(); // they walked away: nothing is saved
+      }
+    } else {
+      this._tickCard(dt);
       this.idleT += dt;
       if (this.idleT >= RESULTS_IDLE) this.toAttract();
     }
   }
 
-  _newDemo() {
-    this._disposeDemo();
-    this.demo = new Game({ seed: `demo-${this.demoIndex % DEMO_SEEDS}` });
-    this.demoIndex++;
-    this.demo.events.on('fog', ({ round }) => {
-      let at = round.tVis + round.tHid * this.demoRng.range(0.65, 0.95);
-      if (round.ping) at = Math.max(at, round.ping.t + 0.15);
-      const p = predictHuman(publicView(round), this.demoRng, { distanceSd: 0.1, jitter: 12, readTells: 0.85 });
-      this.demoPlan = { at, x: p.x, y: p.y };
-    });
-    this.demo.start();
+  _tickCard(dt) {
+    this.cardT += dt;
+    const times = [...CARD_BARS, CARD_OVR, CARD_DONE];
+    while (this.cardStep < times.length && this.cardT >= times[this.cardStep]) {
+      const n = this.cardStep++;
+      if (n < 3) this.audio.sfx('bar', { n });
+      else if (n === 3) this.audio.sfx('fanfare', { ovr: this.report.ovr });
+    }
   }
 
-  _tickDemo(dt) {
-    const d = this.demo;
-    if (!d) return;
-    d.update(dt);
-    if (d.phase === 'fog' && this.demoPlan && d.roundT >= this.demoPlan.at) {
-      d.click(this.demoPlan.x, this.demoPlan.y);
-      this.demoPlan = null;
-    }
-    if (d.phase === 'reveal' && d.phaseT >= REVEAL_TIME - 0.6 && d.roundIndex >= 3) {
-      // keep the attract loop short: show a few rounds, then restart on a fresh demo seed
-      this._newDemo();
-    } else if (d.phase === 'over') this._newDemo();
-  }
+  get cardReady() { return this.mode === 'card' && this.cardT >= CARD_DONE; }
 
   // ---------- input ----------
-  activity() {
-    this.idleT = 0;
-  }
+  activity() { this.idleT = 0; }
 
-  // Map-space click during play.
+  // Any left click on the stage. The click that starts a run is consumed here, so it is never a shot.
   pointer(x, y) {
     this.activity();
-    if (this.mode === 'play' && this.game) {
-      return this.game.click(x, y);
-    }
-    return false;
+    if (this.mode === 'attract') { this.startGame(); return null; }
+    if (this.mode === 'play') return this.session.click(x, y);
+    if (this.cardT >= SKIP_AFTER && this.cardT < CARD_OVR) this.cardT = CARD_OVR;
+    return null;
+  }
+
+  _entryOpen() {
+    this.activity();
+    return this.cardReady && !this.entry.closed;
   }
 
   typeLetter(ch) {
-    this.activity();
-    if (this.mode !== 'results' || this.entry.submitted) return;
+    if (!this._entryOpen() || this.entry.letters.length >= 3) return;
     const c = sanitizeInitials(ch);
     if (!c) return;
-    if (this.entry.letters.length >= 3) return;
     this.entry.letters += c[0];
     this.entry.error = '';
     this.audio.sfx('key');
@@ -182,42 +202,38 @@ export class App {
   }
 
   backspace() {
-    this.activity();
-    if (this.mode !== 'results' || this.entry.submitted) return;
+    if (!this._entryOpen()) return;
     this.entry.letters = this.entry.letters.slice(0, -1);
     this.entry.error = '';
     this.events.emit('entry', this.entry);
   }
 
   submitInitials() {
-    this.activity();
-    if (this.mode !== 'results' || this.entry.submitted || !this.summary) return false;
-    const s = this.entry.letters;
-    if (s.length < 3) {
-      this.entry.error = 'Enter 3 letters';
-    } else if (BLOCKED.has(s) || !isAllowedInitials(s)) {
-      this.entry.error = 'Pick other initials';
-      this.entry.letters = '';
+    if (!this._entryOpen()) return false;
+    const e = this.entry;
+    const s = e.letters;
+    if (s.length < 3) e.error = 'ENTER 3 LETTERS';
+    else if (!isAllowedInitials(s)) {
+      e.error = 'PICK OTHER INITIALS';
+      e.letters = '';
     } else {
-      const entry = this.leaderboard.add({ initials: s, score: this.summary.total, seed: this.seed, t: this.now() });
-      if (entry) {
-        this.entry.submitted = true;
-        this.entry.entry = entry;
-        this.entry.error = '';
-        this.audio.sfx('submit');
-        this._post('score', { seed: this.seed, initials: s, score: entry.s });
-      }
+      const r = this.report;
+      const t = this.now();
+      e.saved = this.leaderboard.add({ initials: s, ovr: r.ovr, points: r.points, role: r.role, ratings: r.ratings, seed: this.day, t });
+      e.rank = this.stats.addSaved(this.day, r.ovr, r.points, t);
+      e.closed = true;
+      e.error = '';
+      this.audio.sfx('submit');
+      this._post('score', { seed: this.day });
     }
-    if (this.entry.error) this.audio.sfx('error');
-    this.events.emit('entry', this.entry);
-    return this.entry.submitted;
+    if (e.error) this.audio.sfx('error');
+    this.events.emit('entry', e);
+    return e.closed;
   }
 
   skipInitials() {
-    this.activity();
-    if (this.mode !== 'results' || this.entry.submitted) return;
-    this.entry.skipped = true;
-    this.entry.submitted = true;
+    if (!this._entryOpen()) return;
+    this.entry.closed = true;
     this.events.emit('entry', this.entry);
   }
 
@@ -227,8 +243,8 @@ export class App {
     this.events.emit('tab', { tab: this.tab });
   }
 
-  topScores(tab = this.tab) {
-    return this.leaderboard.top({ seed: tab === 'day' ? this.seed : null, n: 10 });
+  topScores(tab = this.tab, n = 10) {
+    return this.leaderboard.top({ seed: tab === 'day' ? this.day : null, n });
   }
 
   // ---------- second screen ----------
@@ -237,18 +253,14 @@ export class App {
   }
 
   _live() {
-    const g = this.game;
-    this._post('live', {
-      seed: this.seed,
-      mode: this.mode,
-      round: g && this.mode === 'play' ? g.roundIndex : null,
-      total: g ? g.total : 0,
-    });
+    const live = { seed: this.day, mode: this.mode, drill: this.mode === 'play' && this.session ? this.session.kind : null, t: this.now() };
+    try { this.storage.setItem(LIVE_KEY, JSON.stringify(live)); } catch { /* full or blocked: the message below still goes out */ }
+    this._post('live', live);
   }
 
   dispose() {
-    this._disposeGame();
-    this._disposeDemo();
+    this._dropSession();
+    this._dropDemo();
     this.events.clear();
   }
 }

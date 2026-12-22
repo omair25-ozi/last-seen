@@ -1,7 +1,7 @@
 {
-  "name": "last-seen",
-  "version": "1.0.0",
-  "description": "Last Seen: a fast fog-of-war prediction mini game. Click where the enemy is now.",
+  "name": "scouted",
+  "version": "2.0.0",
+  "description": "SCOUTED: get scouted in 90 seconds. Three mouse-only booth drills and a pro-style scouting card.",
   "type": "module",
   "private": true,
   "license": "MIT",
