@@ -2,11 +2,10 @@
 // Pure logic: advances through update(dt), no DOM, no timers. Positions depend only on the seed.
 import { createRng } from './rng.js';
 import { W, H, TOP_BAR } from './config.js';
+import { LEVELS } from './levels.js';
 
 export const FLICK_TIME = 25;
 export const EDGE = 120;                  // keep targets this far from the edges and the top bar
-export const LIFE = [1.3, 0.6];           // seconds, start -> end of the drill
-export const RADIUS = [50, 26];           // px, start -> end of the drill
 export const HEAD_SHARE = 0.35;           // inner 35% of the radius = headshot
 const GAP = 0.16;                         // pause between targets
 const FIRST = 0.15;
@@ -15,8 +14,11 @@ const MIN_JUMP = 260;                     // consecutive targets are never on to
 const lerp = (r, u) => r[0] + (r[1] - r[0]) * u;
 
 export class FlickDrill {
-  constructor({ seed, duration = FLICK_TIME, emit = () => {} }) {
+  // cfg: life and radius, each [start, end] of the drill. script: fixed target positions (the ghost demo).
+  constructor({ seed, duration = FLICK_TIME, cfg = LEVELS.normal.flick, script = null, emit = () => {} }) {
     this.kind = 'flick';
+    this.cfg = cfg;
+    this.script = script;
     this.rng = createRng(`${seed}|flick`);
     this.duration = duration;
     this.emit = emit;
@@ -37,12 +39,12 @@ export class FlickDrill {
 
   _spawn(at) {
     const u = Math.min(1, at / this.duration);
-    let x, y;
-    do {
+    let [x, y] = this.script ? this.script[this.spawned] : [0, 0];
+    if (!this.script) do {
       x = this.rng.range(EDGE, W - EDGE);
       y = this.rng.range(TOP_BAR + EDGE, H - EDGE);
     } while (Math.hypot(x - this.last.x, y - this.last.y) < MIN_JUMP);
-    this.target = { id: this.spawned++, x, y, r: lerp(RADIUS, u), life: lerp(LIFE, u), born: at };
+    this.target = { id: this.spawned++, x, y, r: lerp(this.cfg.radius, u), life: lerp(this.cfg.life, u), born: at };
     this.last = this.target;
     this.emit('spawn', { target: this.target });
   }
@@ -58,7 +60,7 @@ export class FlickDrill {
         this.nextAt = g.born + g.life + GAP;
         this.records.push({ id: g.id, result: 'expired', ms: null, dist: null, head: false });
         this.emit('expired', { target: g });
-      } else if (!g && this.t >= this.nextAt && this.nextAt < this.duration - 0.35) {
+      } else if (!g && this.t >= this.nextAt && this.nextAt < this.duration - 0.35 && !(this.script && this.spawned >= this.script.length)) {
         this._spawn(this.nextAt);
       } else break;
     }

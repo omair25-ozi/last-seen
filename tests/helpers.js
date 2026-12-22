@@ -50,5 +50,6 @@ export function fakeCanvas() {
     get(t, p) { return p in t ? t[p] : noop; },
     set(t, p, v) { t[p] = v; return true; },
   });
+  ctx.measureText = () => ({ width: 100 });
   return { width: 1, height: 1, getContext: () => ctx };
 }

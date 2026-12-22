@@ -8,6 +8,7 @@ import { Renderer, MAX_FX } from '../src/render.js';
 import { BOTS } from '../src/bots.js';
 import { SCORES_KEY, MAX_SCORES } from '../src/leaderboard.js';
 import { CARD_DONE } from '../src/config.js';
+import { LEVEL_IDS } from '../src/levels.js';
 import { makeApp, playThrough, tickFor, fakeCanvas } from './helpers.js';
 
 const SESSIONS = 500;
@@ -43,7 +44,7 @@ test(`soak: ${SESSIONS} sessions back to back, no leaks, no exceptions`, (t) => 
       if (i === 400) bytes400 = storage.bytes();
       for (let k = 0; k < 20; k++) { app.tick(DT); draw(); }
       assert.equal(app.mode, 'attract');
-      app.pointer(960, 540);
+      if (i % 3) app.startGame({ level: LEVEL_IDS[i % 9 % 3] }); else app.pointer(960, 540);
       const s = app.session;
       assert.deepEqual([s.points, s.kind, app.report, app.entry.letters, app.demo], [0, 'flick', null, '', null], 'clean start');
       if (!sessionListeners) sessionListeners = s.events.count();
@@ -70,7 +71,7 @@ test(`soak: ${SESSIONS} sessions back to back, no leaks, no exceptions`, (t) => 
   assert.equal(timers, 0, 'no setTimeout/setInterval in game logic');
   assert.ok(heap1 - heap0 < 3, `heap grew ${(heap1 - heap0).toFixed(1)} MB`);
   assert.ok(maxFx <= MAX_FX);
-  assert.ok(rows <= MAX_SCORES + 60);
+  assert.ok(rows <= MAX_SCORES);
   assert.ok(storage.bytes() < 100 * 1024, 'far below the ~5 MB localStorage quota');
   assert.equal(app.stats.get(app.day).saved, saved);
 });

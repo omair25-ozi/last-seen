@@ -3,15 +3,17 @@ import assert from 'node:assert/strict';
 import { Session } from '../src/session.js';
 import { FlickDrill, EDGE, FLICK_TIME } from '../src/flick.js';
 import {
-  SmokeDrill, generateReads, enemyAt, smokeDepth, readPoints, READS, WATCH, T_COUNT, T_NOW, T_LATE, TURN_AT, SLOW_FROM, SLOW_STOP, ERROR_CAP,
+  SmokeDrill, generateReads, enemyAt, smokeDepth, readPoints, smokeTiming, READS, WATCH, GRACE, ERROR_CAP,
 } from '../src/smoke.js';
 import { HoldDrill, generateHold, GAP_MIN, GAP_MAX, HOLD_TIME } from '../src/hold.js';
 import { BOTS, playSession } from '../src/bots.js';
+import { LEVELS, LEVEL_IDS } from '../src/levels.js';
 import { createRng, dailySeed, fixedSeed } from '../src/rng.js';
 import { W, H, TOP_BAR, ABANDON_IDLE } from '../src/config.js';
 import { runUntil, DT } from './helpers.js';
 
 const SEEDS = Array.from({ length: 300 }, (_, i) => `seed-${i}`);
+const T = smokeTiming(LEVELS.normal.smoke);
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
 
 // ---------- determinism ----------
@@ -27,21 +29,23 @@ test('rng and seeds: repeatable, daily by local date, ?seed= is validated', () =
 });
 
 test('each drill is deterministic: same seed and same inputs give the same events and scores', () => {
-  const log = (seed) => {
-    const s = new Session({ seed });
+  const log = (seed, level) => {
+    const s = new Session({ seed, level });
     const out = [];
-    for (const type of ['spawn', 'expired', 'shot', 'beat', 'now', 'reveal', 'ripple', 'tell', 'peek', 'missed', 'drillEnd']) {
+    for (const type of ['spawn', 'expired', 'shot', 'beat', 'now', 'reveal', 'ripple', 'tell', 'peek', 'missed']) {
       s.events.on(type, (p) => out.push([type, JSON.stringify(p)]));
     }
-    playSession(s, BOTS.firstTimer, 'same-player');
+    playSession(s, BOTS.realFirstTimer, 'same-player');
     return { out, results: s.results, report: s.report };
   };
-  const a = log('day#1'), b = log('day#1'), c = log('day#2');
-  assert.ok(a.out.length > 60);
-  assert.deepEqual(a, b);
-  for (const type of ['spawn', 'reveal', 'tell']) { // FLICK, SMOKE, HOLD
-    const pick = (l) => l.out.filter(([t]) => t === type);
-    assert.notDeepEqual(pick(a), pick(c), `${type} depends on the seed`);
+  for (const level of LEVEL_IDS) {
+    const a = log('day#1', level), b = log('day#1', level), c = log('day#2', level);
+    assert.ok(a.out.length > 50);
+    assert.deepEqual(a, b, level);
+    for (const type of ['spawn', 'reveal', 'tell']) { // FLICK, SMOKE, HOLD
+      const pick = (l) => l.out.filter(([t]) => t === type);
+      assert.notDeepEqual(pick(a), pick(c), `${type} depends on the seed`);
+    }
   }
 });
 
@@ -64,10 +68,10 @@ test('FLICK: targets stay on the field, shrink and die faster', () => {
     near(d.t, FLICK_TIME, DT);
     for (const g of seen) {
       assert.ok(g.x >= EDGE && g.x <= W - EDGE && g.y >= TOP_BAR + EDGE && g.y <= H - EDGE);
-      assert.ok(g.life <= 1.3 && g.life >= 0.6 && g.r <= 50 && g.r >= 26);
+      assert.ok(g.life <= 2 && g.life >= 1 && g.r <= 60 && g.r >= 34);
     }
     for (let i = 1; i < seen.length; i++) assert.ok(seen[i].r < seen[i - 1].r && seen[i].life < seen[i - 1].life);
-    assert.ok(seen.at(-1).r < 28 && seen[0].r > 49.5);
+    assert.ok(seen.at(-1).r < 38 && seen[0].r > 59.5);
   }
 });
 
@@ -95,48 +99,72 @@ test('FLICK: hit, headshot, miss and expired are all recorded', () => {
 });
 
 // ---------- READ THE SMOKE ----------
-test('SMOKE: six reads, enemy is on the field, and the smoke always covers the hidden path', () => {
-  for (const seed of SEEDS) {
-    const reads = generateReads(seed);
-    assert.equal(reads.length, READS);
-    assert.deepEqual(reads.map((r) => r.ghost), [0.35, 0.15, 0, 0, 0, 0]);
-    assert.deepEqual(reads.map((r) => r.type), ['straight', 'straight', 'straight', 'straight', 'slow', 'turn']);
-    for (const r of reads) {
-      near(smokeDepth(r.smoke, enemyAt(r, WATCH).x, enemyAt(r, WATCH).y), 1, 1e-3); // enters exactly when WATCH ends
-      for (let t = 0; t < WATCH - 0.02; t += 0.05) {
-        const p = enemyAt(r, t);
-        assert.ok(smokeDepth(r.smoke, p.x, p.y) > 1, 'visible while watching');
-      }
-      for (let t = 0; t <= T_LATE; t += 0.05) {
-        const p = enemyAt(r, t);
-        assert.ok(p.x > 40 && p.x < W - 40 && p.y > TOP_BAR + 60 && p.y < H - 40, `${seed} read ${r.index} leaves the field`);
-        if (t > WATCH + 0.01) assert.ok(smokeDepth(r.smoke, p.x, p.y) < 1, `${seed} read ${r.index} leaves the smoke at ${t}`);
-      }
-      for (const t of [T_NOW, T_LATE]) { // the whole body, not just its centre
-        const p = enemyAt(r, t);
-        for (let a = 0; a < 6.28; a += 0.5) assert.ok(smokeDepth(r.smoke, p.x + Math.cos(a) * 34, p.y + Math.sin(a) * 34) < 1);
+test('SMOKE: slow count, a beep on each beat, five reads in 32 s or less', () => {
+  near(WATCH, 1.4);
+  near(T.beat, 0.75);
+  near(T.now - T.count, 3 * 0.75);
+  near(T.late - T.now, 1);
+  for (const level of LEVEL_IDS) {
+    let t = 0;
+    const beats = [], nows = [];
+    const d = new SmokeDrill({ seed: 'len', cfg: LEVELS[level].smoke, emit: (type) => { if (type === 'beat') beats.push(t); if (type === 'now') nows.push(t); } });
+    for (; !d.done; t += DT) d.update(DT); // nobody shoots: the longest it can take
+    assert.ok(t <= 32, `${level} lasts ${t.toFixed(1)} s`);
+    assert.deepEqual([beats.length, nows.length], [3 * READS, READS]);
+    for (let i = 0; i < 3; i++) near([...beats.slice(1, 3), nows[0]][i] - beats[i], LEVELS[level].smoke.beat, 2 * DT);
+  }
+});
+
+test('SMOKE: enemy is on the field, and the smoke always covers the hidden path, on every level', () => {
+  for (const level of LEVEL_IDS) {
+    const cfg = LEVELS[level].smoke;
+    const tm = smokeTiming(cfg);
+    for (const seed of SEEDS) {
+      const reads = generateReads(seed, cfg);
+      assert.equal(reads.length, READS);
+      assert.deepEqual(reads.map((r) => r.ghost), cfg.ghosts);
+      assert.deepEqual(reads.map((r) => r.type), ['straight', 'straight', 'straight', 'slow', 'turn']);
+      for (const r of reads) {
+        near(smokeDepth(r.smoke, enemyAt(r, WATCH).x, enemyAt(r, WATCH).y), 1, 1e-3); // enters exactly when WATCH ends
+        for (let t = 0; t < WATCH - 0.02; t += 0.05) {
+          const p = enemyAt(r, t);
+          assert.ok(smokeDepth(r.smoke, p.x, p.y) > 1, 'visible while watching');
+        }
+        for (let t = 0; t <= tm.late; t += 0.05) {
+          const p = enemyAt(r, t);
+          assert.ok(p.x > 40 && p.x < W - 40 && p.y > TOP_BAR + 60 && p.y < H - 40, `${level} ${seed} read ${r.index} leaves the field`);
+          if (t > WATCH + 0.01) assert.ok(smokeDepth(r.smoke, p.x, p.y) < 1, `${level} ${seed} read ${r.index} leaves the smoke at ${t}`);
+        }
+        for (const t of [tm.now, tm.late]) { // the whole body, not just its centre
+          const p = enemyAt(r, t);
+          for (let a = 0; a < 6.28; a += 0.5) assert.ok(smokeDepth(r.smoke, p.x + Math.cos(a) * 34, p.y + Math.sin(a) * 34) < 1);
+        }
       }
     }
   }
 });
 
-test('SMOKE: read 5 brakes before the smoke and stops inside; read 6 turns once towards the ripple', () => {
+test('SMOKE: read 4 brakes before the smoke and stops inside; read 5 turns once towards the ripple', () => {
   for (const seed of SEEDS.slice(0, 50)) {
-    const [, , , , slow, turn] = generateReads(seed);
+    const [, , , slow, turn] = generateReads(seed);
     const v = (r, t) => Math.hypot(enemyAt(r, t + 0.01).x - enemyAt(r, t).x, enemyAt(r, t + 0.01).y - enemyAt(r, t).y) / 0.01;
-    near(v(slow, SLOW_FROM - 0.1), slow.speed, 0.5);
+    near(v(slow, slow.slowFrom - 0.1), slow.speed, 0.5);
     assert.ok(v(slow, WATCH - 0.02) < slow.speed * 0.7, 'braking is visible before the smoke');
-    near(v(slow, SLOW_STOP + 0.1), 0, 1e-6);
-    const a = enemyAt(turn, TURN_AT), b = enemyAt(turn, T_LATE);
+    near(v(slow, slow.slowStop + 0.1), 0, 1e-6);
+    assert.ok(slow.slowStop < T.now, 'it stands still before NOW');
+    const a = enemyAt(turn, turn.turnAt), b = enemyAt(turn, T.late);
     near(Math.atan2(turn.ripple.y - a.y, turn.ripple.x - a.x), Math.atan2(b.y - a.y, b.x - a.x), 1e-6);
     near(smokeDepth(turn.smoke, turn.ripple.x, turn.ripple.y), 1, 1e-3);
+    for (let t = 0; t < T.late; t += DT) { // it turns smoothly: no sudden jump of the body
+      assert.ok(Math.abs(enemyAt(turn, t + DT).angle - enemyAt(turn, t).angle) < 0.12);
+    }
   }
 });
 
 test('SMOKE: TOO EARLY scores 0, a shot at the enemy is a BULLSEYE, no shot is TOO LATE', () => {
   const log = [];
   const d = new SmokeDrill({ seed: 'smoke', emit: (type, p) => log.push([type, p]) });
-  runUntil(d, () => d.rt > T_COUNT + 0.2);
+  runUntil(d, () => d.rt > T.count + 0.2);
   assert.equal(d.click(500, 500).label, 'TOO EARLY');
   assert.equal(d.click(500, 500), null, 'one shot per read');
   runUntil(d, () => d.phase === 'reveal');
@@ -152,14 +180,30 @@ test('SMOKE: TOO EARLY scores 0, a shot at the enemy is a BULLSEYE, no shot is T
 
   runUntil(d, () => d.index === 2 && d.phase === 'reveal');
   assert.equal(d.outcome.label, 'TOO LATE');
-  near(d.revealAt, T_LATE);
+  near(d.revealAt, T.late);
 
   runUntil(d, () => d.done);
   const r = d.result();
-  assert.deepEqual([r.early, r.late, r.reads.length], [1, 4, 6]);
+  assert.deepEqual([r.early, r.late, r.onTime, r.reads.length], [1, 3, 1, 5]);
   near(r.avgError, 10);
-  near(r.ratedError, (10 + 5 * ERROR_CAP) / 6);
+  near(r.ratedError, (10 + 4 * ERROR_CAP) / 5);
   assert.deepEqual(log.filter(([t, p]) => t === 'beat' && p.read.index === 1).map(([, p]) => p.n), [3, 2, 1]);
+});
+
+test('SMOKE: a click up to 0.15 s before NOW is on time and scored at the NOW position', () => {
+  near(GRACE, 0.15);
+  const at = (before) => {
+    const d = new SmokeDrill({ seed: 'grace' });
+    while (d.rt < T.now - before) d.update(0.001);
+    const e = enemyAt(d.read, T.now);
+    return { d, shot: d.click(e.x, e.y) };
+  };
+  const { d, shot } = at(0.14);
+  assert.equal(shot.label, 'BULLSEYE');
+  near(shot.error, 0);
+  near(shot.ms, 0);
+  near(d.enemy().x, enemyAt(d.read, T.now).x);
+  assert.equal(at(0.16).shot.label, 'TOO EARLY');
 });
 
 test('SMOKE: labels at 30 and 90 px, points never rise with error', () => {

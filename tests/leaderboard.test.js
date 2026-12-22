@@ -46,7 +46,7 @@ test('leaderboard store: add, reject bad initials, latest, bounded size', () => 
   assert.deepEqual(lb.latest('d').g, [1, 2, 3]);
   assert.equal(lb.latest('nope'), null);
   for (let i = 0; i < 1000; i++) add(lb, 'BOT', i % 95, i, `s${i % 7}`, 10 + i);
-  assert.ok(lb.all().length <= MAX_SCORES + 60, `store grew to ${lb.all().length}`);
+  assert.ok(lb.all().length <= MAX_SCORES, `store grew to ${lb.all().length}`);
   assert.equal(lb.top({})[0].i, 'OLD');
 });
 
@@ -59,13 +59,13 @@ test("prune keeps each day's top 20 even if they are not all-time best", () => {
 
 test('today you are #N of M: right order, and right after the leaderboard was pruned', () => {
   const s = createDayStats(createMemoryStorage());
-  assert.deepEqual(s.addSaved('d', 70, 500, 1), { position: 1, total: 1 });
-  assert.deepEqual(s.addSaved('d', 80, 100, 2), { position: 1, total: 2 });
-  assert.deepEqual(s.addSaved('d', 70, 600, 3), { position: 2, total: 3 });
-  assert.deepEqual(s.addSaved('d', 70, 500, 4), { position: 4, total: 4 }, 'a tie goes behind the earlier run');
-  assert.deepEqual(s.addSaved('other', 1, 1, 5), { position: 1, total: 1 });
-  for (let i = 0; i < 500; i++) s.addSaved('d', 90, i, 10 + i);
-  assert.deepEqual(s.addSaved('d', 0, 0, 999), { position: 505, total: 505 });
+  assert.deepEqual(s.addSaved('d', 'normal', 70, 500, 1), { position: 1, total: 1 });
+  assert.deepEqual(s.addSaved('d', 'normal', 80, 100, 2), { position: 1, total: 2 });
+  assert.deepEqual(s.addSaved('d', 'normal', 70, 600, 3), { position: 2, total: 3 });
+  assert.deepEqual(s.addSaved('d', 'normal', 70, 500, 4), { position: 4, total: 4 }, 'a tie goes behind the earlier run');
+  assert.deepEqual(s.addSaved('other', 'normal', 1, 1, 5), { position: 1, total: 1 });
+  for (let i = 0; i < 500; i++) s.addSaved('d', 'normal', 90, i, 10 + i);
+  assert.deepEqual(s.addSaved('d', 'normal', 0, 0, 999), { position: 505, total: 505 });
 });
 
 test('day stats: players, average reaction, capped size and days', () => {
@@ -76,14 +76,14 @@ test('day stats: players, average reaction, capped size and days', () => {
   s.addPlayer('d', null, 3);
   assert.deepEqual(s.get('d'), { players: 3, saved: 0, reactionMs: 351 });
   assert.deepEqual(s.get('none'), { players: 0, saved: 0, reactionMs: null });
-  for (let i = 0; i < MAX_RANKS + 50; i++) s.addSaved('d', 50, i, i);
+  for (let i = 0; i < MAX_RANKS + 50; i++) s.addSaved('d', 'normal', 50, i, i);
   for (let i = 0; i < MAX_SEEDS + 3; i++) s.addPlayer(`day-${i}`, 300, 5000 + i);
   const raw = JSON.parse(st.getItem(STATS_KEY));
   assert.equal(Object.keys(raw.days).length, MAX_SEEDS);
-  s.addSaved('day-5', 1, 1, 9000);
+  s.addSaved('day-5', 'normal', 1, 1, 9000);
   const big = createDayStats(st);
-  for (let i = 0; i < MAX_RANKS + 50; i++) big.addSaved('day-5', 50, i, 9001 + i);
-  assert.equal(JSON.parse(st.getItem(STATS_KEY)).days['day-5'].ranks.length, MAX_RANKS);
+  for (let i = 0; i < MAX_RANKS + 50; i++) big.addSaved('day-5', 'normal', 50, i, 9001 + i);
+  assert.equal(JSON.parse(st.getItem(STATS_KEY)).days['day-5'].ranks.normal.length, MAX_RANKS);
 });
 
 test('corrupted storage never crashes', () => {
@@ -94,7 +94,29 @@ test('corrupted storage never crashes', () => {
   assert.equal(createLeaderboard(st).top({}).length, 1);
   for (const bad of ['42', '{"days":[]}', '{"days":{"x":{"ranks":7}}}', 'nope']) {
     st.setItem(STATS_KEY, bad);
-    assert.deepEqual(createDayStats(st).addSaved('x', 50, 5, 1), { position: 1, total: 1 }, bad);
+    assert.deepEqual(createDayStats(st).addSaved('x', 'normal', 50, 5, 1), { position: 1, total: 1 }, bad);
   }
   assert.equal(readBenchmark(st).ovr, 88);
+});
+
+test('old scores and old day totals without a level count as NORMAL', () => {
+  const st = createMemoryStorage();
+  st.setItem(SCORES_KEY, JSON.stringify([row('OLD', 60, 5, 1)]));
+  st.setItem(STATS_KEY, JSON.stringify({ days: { d: { players: 4, msSum: 900, msN: 3, saved: 1, ranks: [60 * 1e5 + 5], updated: 1 } } }));
+  const lb = createLeaderboard(st);
+  assert.deepEqual(lb.top({ level: 'normal' }).map((e) => e.i), ['OLD']);
+  assert.deepEqual([lb.top({ level: 'easy' }).length, lb.top({ level: 'pro' }).length], [0, 0]);
+  const s = createDayStats(st);
+  assert.deepEqual(s.get('d'), { players: 4, saved: 1, reactionMs: 300 });
+  assert.deepEqual(s.addSaved('d', 'normal', 50, 5, 2), { position: 2, total: 2 });
+  assert.deepEqual(s.addSaved('d', 'pro', 50, 5, 3), { position: 1, total: 1 });
+});
+
+test('a busy NORMAL board never pushes out the EASY and PRO boards', () => {
+  const entries = [];
+  for (let i = 0; i < 600; i++) entries.push({ ...row('NRM', 90, i, i, `day-${i % 9}`), l: 'normal' });
+  for (let i = 0; i < 10; i++) for (const l of ['easy', 'pro']) entries.push({ ...row('LOW', 5, i, 5000 + i, 'day-8'), l });
+  const kept = pruneEntries(entries);
+  assert.equal(kept.length, MAX_SCORES);
+  for (const level of ['easy', 'pro']) assert.equal(topN(kept, { level, seed: 'day-8' }).length, 10, level);
 });

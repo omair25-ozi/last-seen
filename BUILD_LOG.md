@@ -1,5 +1,87 @@
 # Build log
 
+## v2.1 play-test fixes: 22 Dec 2026
+
+Changes made in WebStorm's terminal (Claude Code), directed by Mohammed Omair after his play-test.
+
+His play-test of v2 gave OVR 31, ROOKIE, and one clear request: "slow the count down".
+
+### What changed
+
+- SMOKE: beats of 0.75 s (was 0.45), 1.4 s to watch the run (was 1.0), 1.0 s to shoot (was 0.7), and a click up to
+  0.15 s before NOW counts as on time. Five reads instead of six, so the drill stays within 32 s. Enemies run
+  slower, so the hidden distance is about the same.
+- FLICK: targets live 2.0 to 1.0 s and measure 60 to 34 px.
+- Ratings: new bot `realFirstTimer` with human reaction and mouse travel time (Fitts' law). The other bots now have
+  travel time too. The AIM and GAME SENSE curves were adjusted to the targets; DISCIPLINE did not need it.
+- Card: "3/5 on time" next to SMOKE ERROR when shots were too early or too late, and a level badge.
+- 3-second ghost demos before each drill on the first run. Any click skips one; PLAY AGAIN leaves them out.
+- EASY, NORMAL and PRO, with one board per level. Old scores count as NORMAL.
+- Graphics: new arena, characters, targets, smoke, 3D countdown, bloom, wipes, card shine, sparks and confetti.
+- Sound: new layered effects with room echo, an original 110 BPM loop, limiter, M key for music.
+
+### Choices made where the task left room
+
+- EASY real peeks go from 1.0 to 0.7 s; the task only gave the 1.0 s.
+- In HOLD some real peeks have footsteps too, so the sound alone never gives a fake away.
+- Buttons say "EASY slower" and "PRO faster", so nobody has to guess.
+- The leaderboard keeps the top 20 of every level and day, so a busy NORMAL board cannot push out EASY or PRO.
+
+### Tests: 58 of 58 pass (Node 24, Windows 11)
+
+Bots, 200 seeded sessions each. The targets are for NORMAL:
+
+| Level | Bot | Mean OVR (min-max) | AIM | GAME SENSE | DISCIPLINE | Target |
+|---|---|---:|---:|---:|---:|---|
+| NORMAL | random | 0.1 (0-2) | 0.2 | 0.0 | 0.5 | below 15 |
+| NORMAL | realFirstTimer | 46.3 (30-60) | 45.2 | 43.7 | 50.2 | 40-55 |
+| NORMAL | good | 72.4 (54-82) | 69.2 | 71.6 | 76.5 | 62-78 |
+| NORMAL | pro | 91.0 (79-94) | 90.6 | 91.9 | 90.4 | 86-96 |
+| EASY | random | 0.2 (0-1) | 0.4 | 0.0 | 0.7 | |
+| EASY | realFirstTimer | 43.8 (32-55) | 43.0 | 38.8 | 49.4 | |
+| EASY | good | 64.0 (51-71) | 62.8 | 63.9 | 65.2 | |
+| EASY | pro | 78.4 (69-81) | 79.6 | 78.4 | 77.3 | |
+| PRO | random | 0.1 (0-1) | 0.1 | 0.0 | 0.3 | |
+| PRO | realFirstTimer | 41.2 (24-65) | 32.0 | 45.7 | 45.8 | |
+| PRO | good | 75.3 (54-87) | 67.5 | 76.8 | 81.5 | |
+| PRO | pro | 96.9 (86-99) | 95.8 | 97.7 | 97.3 | |
+
+EASY scores a little low for strong players (a "good" bot gets 64 on EASY and 72 on NORMAL): the x0.85 takes away more
+than the easier drills give back.
+
+Soak, 500 full sessions in a row on mixed levels (12.9 hours of play): heap after garbage collection 7.7 MB at the start, 8.1 MB
+at session 250, 8.2 MB at the end.
+Storage 42.5 KB with the 300-row cap reached, no timers created, at most 84 of 240 effects alive.
+
+First run with all demos: 93.5 s on NORMAL (95.7 EASY, 91.4 PRO) up to the card. PLAY AGAIN is about 11 s shorter.
+
+File size: `dist/scouted.html` is 169.1 KB, 23 modules, no external files, no network calls.
+
+### Checked in a real browser (headless Chrome, built file opened from `file://`)
+
+- Speed at 1920x1080 on the same laptop as v2 (integrated AMD Radeon), 11 s of each drill and 6 s of the card:
+
+| | FLICK | SMOKE | HOLD | Card reveal |
+|---|---:|---:|---:|---:|
+| v2 | 141 fps | 138 fps | 135 fps | not measured |
+| v2.1 | 128 fps | 129 fps | 132 fps | 138 fps |
+
+  15 of 5,104 frames took longer than 25 ms. The first version of the new smoke ran at 103 fps, so the smoke is now
+  drawn at half size and the bloom in one pass. Before the half-size change, one run that probably overlapped
+  the test suite fell to 83 fps in SMOKE, so close other heavy programs on the booth laptop.
+- Two windows with real mouse events at 1366x768: the PRO button starts PRO and is not a shot, a click skips a
+  demo, two FLICK shots landed 0.2 px from the aim point, 4/5 on time shown correctly, the score went to the PRO
+  board and the PRO TOP 3 box on the second screen, M mutes the music. No console messages.
+- Sound: every effect and the music were rendered offline and measured. The loudest mix (rapid fire over music)
+  peaks at 0.94 of full scale, so nothing clips.
+- Screenshots looked at: title, intro, all three demos, all three drills, wipe, card, boards, second screen.
+
+### Not checked
+
+- No real person has played v2.1. The ratings are still tuned only on bots.
+- Nobody has listened to the new sounds or music; only their levels were measured.
+- Not tried on another laptop, a physical second monitor, a touchpad or in full screen.
+
 ## v2 SCOUTED: 22 Dec 2026
 
 v2 changes made in WebStorm with Claude Code (terminal), directed by Mohammed Omair.

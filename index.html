@@ -18,6 +18,11 @@
       <h1 class="logo">SCOUTED</h1>
       <p class="tagline">Get scouted in 90 seconds.</p>
       <div class="cta">CLICK TO GET SCOUTED</div>
+      <div class="levels">
+        <button type="button" data-action="level" data-level="easy"><b>EASY</b><span>SLOWER</span></button>
+        <button type="button" data-action="level" data-level="pro"><b>PRO</b><span>FASTER</span></button>
+      </div>
+      <div class="protop"><h2>PRO TOP 3</h2><ol id="protop" class="mini"></ol></div>
       <div class="ticker"><span class="ticker-h">TODAY'S TOP 5</span><ol id="ticker"></ol></div>
       <p class="legal">Fan-made booth game. Not affiliated with or endorsed by Cloud9 or JetBrains.</p>
       <nav class="corner" aria-label="Booth setup">
@@ -41,6 +46,7 @@
           </div>
         </div>
         <div id="ranks" class="panel ranks">
+          <h2 id="rank-title"></h2>
           <div class="tabs">
             <button type="button" data-action="tab" data-tab="day">TODAY</button>
             <button type="button" data-action="tab" data-tab="all">ALL-TIME</button>
@@ -50,6 +56,7 @@
         </div>
         <div class="idle" id="idle"></div>
       </div>
+      <canvas id="cardfx" class="cardfx" aria-hidden="true"></canvas>
     </section>
 
     <main id="board" class="board" hidden>
@@ -63,6 +70,7 @@
       </section>
       <aside>
         <div class="b-latest"><h2>LATEST CARD</h2><div id="b-card"></div></div>
+        <div class="b-pro"><h2>PRO TOP 3</h2><ol id="b-protop" class="mini"></ol></div>
         <div class="b-stats">
           <div><b id="b-players">0</b><span>PLAYERS TODAY</span></div>
           <div><b id="b-ms">-</b><span>AVG REACTION MS</span></div>

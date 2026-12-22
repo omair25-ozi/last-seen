@@ -45,7 +45,7 @@ function boot(win, doc) {
   const app = new App({ seed, storage, sync, audio });
   const renderer = new Renderer({ canvas, ctx: canvas.getContext('2d', { alpha: false }), makeCanvas: () => doc.createElement('canvas') });
   renderer.reduced = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const ui = createUI({ doc, win, app, audio });
+  const ui = createUI({ doc, win, app, audio, reduced: renderer.reduced });
   app.events.on('session', ({ session }) => renderer.attach(session));
   const detachInput = attachInput({ win, doc, canvas, renderer, app, audio, ui });
 
@@ -62,7 +62,8 @@ function boot(win, doc) {
   function step(dt) {
     app.tick(dt);
     renderer.draw(app, dt);
-    ui.frame();
+    ui.frame(dt);
+    audio.update();
   }
   let last = performance.now();
   let raf = 0;

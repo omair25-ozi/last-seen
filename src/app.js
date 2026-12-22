@@ -5,9 +5,10 @@ import { Session } from './session.js';
 import { Bot, BOTS } from './bots.js';
 import { dailySeed } from './rng.js';
 import { createLeaderboard, createDayStats, readBenchmark, sanitizeInitials, isAllowedInitials, LIVE_KEY } from './leaderboard.js';
+import { levelId } from './levels.js';
 import { RESULTS_IDLE, ABANDON_IDLE, CARD_BARS, CARD_OVR, CARD_DONE } from './config.js';
 
-const NULL_AUDIO = { sfx() {}, ensure() {} };
+const NULL_AUDIO = { sfx() {}, ensure() {}, scene() {} };
 const DEMO_SEEDS = 6;
 const SKIP_AFTER = 1; // card seconds before a click may skip the reveal (stops leftover drill clicks)
 
@@ -37,6 +38,7 @@ export class App {
     this.entry = freshEntry();
     this.tab = 'day';
     this.report = null;
+    this.level = 'normal';              // level of the current or last run
     this.day = this._today();
   }
 
@@ -52,11 +54,13 @@ export class App {
   _setMode(mode) {
     this.mode = mode;
     this.idleT = 0;
+    this.audio.scene(mode);
     this.events.emit('mode', { mode });
     this._live();
   }
 
-  startGame() {
+  // From the title screen: any level, with the ghost demos. again (PLAY AGAIN): same level, no demos.
+  startGame({ level = 'normal', again = false } = {}) {
     if (this.mode === 'play') return false;
     this._dropDemo();
     this._dropSession();
@@ -64,9 +68,10 @@ export class App {
     this.entry = freshEntry();
     this.report = null;
     this.tab = 'day';
+    if (!again) this.level = levelId(level);
     this.starts++;
     const seed = this.fixedSeed || `${this.day}#${this.stats.get(this.day).players}.${this.starts}`;
-    this.session = new Session({ seed });
+    this.session = new Session({ seed, level: this.level, demos: !again });
     this._wire(this.session);
     this.events.emit('session', { session: this.session });
     this._setMode('play');
@@ -81,6 +86,7 @@ export class App {
     this.entry = freshEntry();
     this.report = null;
     this.tab = 'day';
+    this.level = 'normal';
     if (!this.demo) this._newDemo();
     this._setMode('attract');
   }
@@ -109,25 +115,40 @@ export class App {
     const ev = session.events;
     const a = this.audio;
     ev.on('intro', () => { a.sfx('intro'); this._live(); });
-    ev.on('count', ({ left }) => a.sfx('beep', { high: left === 0 }));
-    ev.on('drillStart', () => { this.idleT = 0; });
-    ev.on('drillEnd', () => a.sfx('drillEnd'));
-    ev.on('expired', () => a.sfx('expired'));
-    ev.on('beat', () => a.sfx('beep'));
-    ev.on('now', () => a.sfx('beep', { high: true }));
-    ev.on('enterSmoke', () => a.sfx('swallow'));
-    ev.on('ripple', ({ x }) => a.sfx('footstep', { pan: x / 960 - 1 }));
-    ev.on('reveal', () => a.sfx('burst'));
-    ev.on('tell', ({ event }) => { if (event.kind === 'step') a.sfx('footstep', { pan: 0.3 }); });
-    ev.on('peek', () => a.sfx('peek'));
-    ev.on('missed', () => a.sfx('miss'));
-    ev.on('shot', (s) => {
-      a.sfx('shot');
-      if (s.kind === 'hit') a.sfx('hit', { big: s.label === 'HEADSHOT' || s.label === 'BULLSEYE' });
-      else if (s.kind === 'miss' || s.kind === 'late') a.sfx('miss');
-      else a.sfx('early');
+    ev.on('phase', ({ phase }) => {
+      this.idleT = 0;
+      if (phase === 'turn') a.sfx('turn');
+      else if (phase === 'outro') a.sfx('drillEnd');
     });
+    ev.on('count', ({ left }) => a.sfx('beep', { step: 3 - left, now: left === 0 }));
+    const drill = this._drillSounds();
+    for (const type of Object.keys(drill)) ev.on(type, drill[type]);
+    ev.on('demo', ({ type, payload }) => { if (drill[type]) drill[type](payload); }); // the ghost makes the same sounds
     ev.on('over', ({ report }) => this._onOver(report));
+  }
+
+  _drillSounds() {
+    const a = this.audio;
+    return {
+      spawn: () => a.sfx('spawn'),
+      expired: () => a.sfx('whiff'),
+      read: () => a.sfx('hiss'),
+      enterSmoke: () => a.sfx('swallow'),
+      beat: ({ n }) => a.sfx('beep', { step: 3 - n }),
+      now: () => a.sfx('beep', { now: true }),
+      ripple: ({ x }) => a.sfx('footstep', { pan: x / 960 - 1 }),
+      reveal: () => a.sfx('burst'),
+      tell: ({ event }) => a.sfx(event.steps ? 'footstep' : 'flicker', { pan: 0.3 }),
+      peek: () => a.sfx('peek'),
+      missed: () => a.sfx('miss'),
+      shot: (s) => {
+        a.sfx('shot');
+        if (s.kind === 'hit') a.sfx('hit', { big: s.label === 'HEADSHOT' || s.label === 'BULLSEYE' });
+        else if (s.kind === 'miss' || s.kind === 'late') a.sfx('miss');
+        else if (s.kind === 'early') a.sfx('early');
+        else a.sfx('baited');
+      },
+    };
   }
 
   _onOver(report) {
@@ -168,7 +189,7 @@ export class App {
     while (this.cardStep < times.length && this.cardT >= times[this.cardStep]) {
       const n = this.cardStep++;
       if (n < 3) this.audio.sfx('bar', { n });
-      else if (n === 3) this.audio.sfx('fanfare', { ovr: this.report.ovr });
+      else if (n === 3) this.audio.sfx('sting', { ovr: this.report.ovr });
     }
   }
 
@@ -219,8 +240,8 @@ export class App {
     } else {
       const r = this.report;
       const t = this.now();
-      e.saved = this.leaderboard.add({ initials: s, ovr: r.ovr, points: r.points, role: r.role, ratings: r.ratings, seed: this.day, t });
-      e.rank = this.stats.addSaved(this.day, r.ovr, r.points, t);
+      e.saved = this.leaderboard.add({ initials: s, ovr: r.ovr, points: r.points, role: r.role, ratings: r.ratings, seed: this.day, level: r.level, t });
+      e.rank = this.stats.addSaved(this.day, r.level, r.ovr, r.points, t);
       e.closed = true;
       e.error = '';
       this.audio.sfx('submit');
@@ -243,8 +264,8 @@ export class App {
     this.events.emit('tab', { tab: this.tab });
   }
 
-  topScores(tab = this.tab, n = 10) {
-    return this.leaderboard.top({ seed: tab === 'day' ? this.day : null, n });
+  topScores({ tab = this.tab, level = this.level, n = 10 } = {}) {
+    return this.leaderboard.top({ seed: tab === 'day' ? this.day : null, level, n });
   }
 
   // ---------- second screen ----------
@@ -253,7 +274,7 @@ export class App {
   }
 
   _live() {
-    const live = { seed: this.day, mode: this.mode, drill: this.mode === 'play' && this.session ? this.session.kind : null, t: this.now() };
+    const live = { seed: this.day, mode: this.mode, level: this.level, drill: this.mode === 'play' && this.session ? this.session.kind : null, t: this.now() };
     try { this.storage.setItem(LIVE_KEY, JSON.stringify(live)); } catch { /* full or blocked: the message below still goes out */ }
     this._post('live', live);
   }

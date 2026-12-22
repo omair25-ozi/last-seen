@@ -12,6 +12,9 @@ export const INTRO_TIME = 1.4;    // icon + one word + max 4 small words
 export const COUNT_TIME = 0.9;    // 3 - 2 - 1 - GO
 export const COUNT_BEATS = 4;
 export const OUTRO_TIME = 0.8;    // short beat so the last hit can land before the next card
+export const DEMO_TIME = 3;       // wordless ghost demo before each drill, first run only
+export const TURN_TIME = 0.6;     // YOUR TURN
+export const WIPE_TIME = 0.3;     // wipe between drills, half on each side of the cut
 export const DRILLS = ['flick', 'smoke', 'hold'];
 export const DRILL_INFO = {
   flick: { name: 'FLICK', hint: 'CLICK THE TARGETS', live: 'FLICK' },

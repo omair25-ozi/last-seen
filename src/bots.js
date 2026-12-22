@@ -1,21 +1,29 @@
 // Simulated players with human-like limits. They calibrate the ratings (tests) and play the attract demo.
-// Skill parameters: react (ms, seen -> clicked), aim (px of click scatter), read (px of error when guessing
-// a hidden enemy), bait (chance to bite on a fake, and to fall for a braking or turning enemy).
+//   react    ms from seeing a target to starting to move (sd: reactSd)
+//   fitts    [a, b] mouse travel = a + b x log2(distance / target width + 1) ms (Fitts' law)
+//   aim      px of click scatter (sd)
+//   read     px of error when guessing a hidden enemy (sd)
+//   beat     s of error when clicking on the count (sd)
+//   hold     ms to react to a peek
+//   bait     chance to bite on a fake, and to fall for a braking or turning enemy
 import { createRng } from './rng.js';
 import { W, H, TOP_BAR } from './config.js';
-import { T_NOW, enemyAt } from './smoke.js';
+import { enemyAt } from './smoke.js';
 
 export const BOTS = {
   random: { random: true },
-  firstTimer: { react: 420, reactSd: 70, aim: 21, read: 105, bait: 0.4 },
-  good: { react: 300, reactSd: 45, aim: 14, read: 60, bait: 0.15 },
-  pro: { react: 210, reactSd: 25, aim: 7, read: 22, bait: 0.03 },
+  realFirstTimer: { react: 300, reactSd: 60, fitts: [150, 120], aim: 12, read: 70, beat: 0.12, hold: 420, bait: 0.4 },
+  good: { react: 240, reactSd: 40, fitts: [100, 95], aim: 10, read: 42, beat: 0.07, hold: 300, bait: 0.15 },
+  pro: { react: 190, reactSd: 25, fitts: [70, 70], aim: 7, read: 20, beat: 0.035, hold: 210, bait: 0.03 },
 };
 
 // One dial from beginner (0) to pro (1), for "better skill never scores worse" checks.
 export function botAt(skill) {
   const mix = (a, b) => a + (b - a) * skill;
-  return { react: mix(520, 200), reactSd: mix(90, 20), aim: mix(30, 6), read: mix(150, 18), bait: mix(0.6, 0) };
+  return {
+    react: mix(360, 180), reactSd: mix(80, 20), fitts: [mix(190, 60), mix(150, 65)], aim: mix(18, 6),
+    read: mix(110, 16), beat: mix(0.16, 0.03), hold: mix(520, 200), bait: mix(0.6, 0),
+  };
 }
 
 export class Bot {
@@ -37,8 +45,13 @@ export class Bot {
     return d.kind === 'smoke' ? d.rt : d.t;
   }
 
-  _react(scale = 1) {
-    return Math.max(120, this.rng.gauss(this.skill.react, this.skill.reactSd)) / 1000 * scale;
+  _react(ms) {
+    return Math.max(110, this.rng.gauss(ms, this.skill.reactSd)) / 1000;
+  }
+
+  _travel(g) {
+    const [a, b] = this.skill.fitts;
+    return (a + b * Math.log2(Math.hypot(g.x - this.cursor.x, g.y - this.cursor.y) / (2 * g.r) + 1)) / 1000;
   }
 
   _set(at, x, y) {
@@ -89,9 +102,9 @@ export class Bot {
     const { rng, skill } = this;
     if (this.key !== g.id) {
       this.key = g.id;
-      this._set(g.born + this._react(), g.x + rng.gauss(0, skill.aim), g.y + rng.gauss(0, skill.aim));
+      this._set(g.born + this._react(skill.react) + this._travel(g), g.x + rng.gauss(0, skill.aim), g.y + rng.gauss(0, skill.aim));
     } else if (!this.plan) {              // missed: correct and shoot again
-      this._set(d.t + this._react(0.6), g.x + rng.gauss(0, skill.aim), g.y + rng.gauss(0, skill.aim));
+      this._set(d.t + this._react(skill.react * 0.7) + this._travel(g), g.x + rng.gauss(0, skill.aim), g.y + rng.gauss(0, skill.aim));
     }
   }
 
@@ -101,12 +114,11 @@ export class Bot {
     if (d.revealAt !== null) { this.plan = null; return; }
     if (this.key !== r.index) {
       this.key = r.index;
-      // The count makes NOW predictable, so the shot comes sooner than a cold reaction.
-      const at = T_NOW + rng.gauss(skill.react * 0.6, skill.reactSd * 1.3) / 1000;
+      const at = d.tm.now + rng.gauss(0, skill.beat); // people click on the beat, a little early or late
       const fooled = r.type !== 'straight' && rng.chance(skill.bait);
-      const e = enemyAt(fooled ? { ...r, type: 'straight' } : r, Math.max(at, 0));
+      const e = enemyAt(fooled ? { ...r, type: 'straight' } : r, Math.max(at, d.tm.now));
       const k = r.ghost ? 1 - 1.6 * r.ghost : 1; // a visible ghost makes the read easier
-      this._set(at, e.x + rng.gauss(0, skill.read * k * 0.8), e.y + rng.gauss(0, skill.read * k * 0.8));
+      this._set(at, e.x + rng.gauss(0, skill.read * k), e.y + rng.gauss(0, skill.read * k));
     }
   }
 
@@ -117,8 +129,8 @@ export class Bot {
     this.key = e.index;
     const y = H * 0.55;
     const aim = () => [1010 + rng.gauss(0, 12), y + rng.gauss(0, 12)];
-    if (e.kind === 'real') this._set(e.peek + this._react(), ...aim());
-    else if (rng.chance(skill.bait)) this._set((e.kind === 'jiggle' ? e.peek : e.start) + this._react(), ...aim());
+    if (e.kind === 'real') this._set(e.peek + this._react(this.skill.hold), ...aim());
+    else if (rng.chance(skill.bait)) this._set((e.kind === 'jiggle' ? e.peek : e.start) + this._react(this.skill.hold), ...aim());
   }
 }
 

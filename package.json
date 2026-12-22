@@ -1,6 +1,6 @@
 {
   "name": "scouted",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "SCOUTED: get scouted in 90 seconds. Three mouse-only booth drills and a pro-style scouting card.",
   "type": "module",
   "private": true,

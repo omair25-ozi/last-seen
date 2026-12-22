@@ -37,3 +37,16 @@ The code is mostly written by AI coding agents (Claude Code), directed and play-
   D:\games\research\WINNING PLAN.md. Alternatives offered: "smoke only" (one deep game).
 - Omair's reply: "we create to day and submit it as soon as possible". Taken as the go-ahead to build SCOUTED today.
 - Task 02 is superseded. New task for the WebStorm agent: docs/prompts/03-scouted.md
+
+## 22 Dec 2026: first play-test of SCOUTED v2 (Omair)
+- Omair played v2 on his laptop at 06:39. Card: OVR 31, ROOKIE, ANCHOR (AIM 14: 676 ms, 41% accuracy;
+  GAME SENSE 5: 176 px smoke error; DISCIPLINE 75, baited once).
+- Omair: "slow the count down".
+- Decided: slower 3-2-1 (0.75 s beats), longer shot window, small grace before NOW; FLICK targets live longer and
+  are bigger; ratings recalibrated on human-like bots so a real first-timer lands around 40-55 OVR.
+- Task for the WebStorm agent: docs/prompts/03b-playtest-fixes.md
+- Omair also asked: "first time show the intro or tutorial" and "increase the graphics if possible make visual and
+  sound more good". Because the brief says "no tutorial", the intro is a 3-second wordless ghost demo before each drill
+  on a player's first run (skippable). Added a full graphics and sound pass (all made in code, 60 fps kept).
+- Omair also asked: "add difficulty level if possible". Added EASY / NORMAL / PRO: one click still starts NORMAL (booth
+  speed), two small buttons pick EASY or PRO, one leaderboard per level, a badge on the card.

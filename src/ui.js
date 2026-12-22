@@ -2,7 +2,11 @@
 // Every listener is attached once at boot (event delegation), so playing many games adds nothing.
 import { RESULTS_IDLE, CARD_BARS, CARD_BAR_FILL, CARD_OVR } from './config.js';
 import { ROLES } from './ratings.js';
+import { LEVELS } from './levels.js';
+import { CardFx } from './cardfx.js';
 
+const OVR_COUNT = 0.75;                 // seconds the OVR number counts up before it lands
+const CONFETTI_OVR = 70;                // SEMI-PRO and above
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const BARS = [['aim', 'AIM'], ['sense', 'GAME SENSE'], ['discipline', 'DISCIPLINE']];
@@ -27,12 +31,20 @@ export function listRows(entries, n, markId, markClass) {
   return html;
 }
 
-export function createUI({ doc, win, app, audio }) {
+// The small PRO TOP 3 list on the title and on the second screen.
+export function miniRows(entries, n = 3) {
+  return Array.from({ length: n }, (_, i) => {
+    const e = entries[i];
+    return `<li class="${e ? '' : 'empty'}"><i>${i + 1}</i><span>${e ? esc(e.i) : '---'}</span><b>${e ? e.o : '-'}</b></li>`;
+  }).join('');
+}
+
+export function createUI({ doc, win, app, audio, reduced = false }) {
   const $ = (id) => doc.getElementById(id);
   const el = {
     attract: $('attract'), ticker: $('ticker'), card: $('card'), report: $('report'),
     entry: $('entry'), slots: $('slots'), err: $('entry-err'), keys: $('keys'),
-    ranks: $('ranks'), rankList: $('rank-list'), idle: $('idle'),
+    protop: $('protop'), rankTitle: $('rank-title'), ranks: $('ranks'), rankList: $('rank-list'), idle: $('idle'),
   };
   for (const ch of LETTERS) {
     const b = doc.createElement('button');
@@ -42,6 +54,7 @@ export function createUI({ doc, win, app, audio }) {
     b.dataset.l = ch;
     el.keys.appendChild(b);
   }
+  const fx = new CardFx($('cardfx'));
   let live = null;                       // parts of the current card that animate
   let idleText = '';
 
@@ -49,9 +62,10 @@ export function createUI({ doc, win, app, audio }) {
     doc.body.dataset.mode = mode;
     el.attract.hidden = mode !== 'attract';
     el.card.hidden = mode !== 'card';
-    if (mode !== 'card') live = null;
+    if (mode !== 'card') { live = null; fx.clear(); }
     if (mode === 'attract') {
-      const top = app.topScores('day', 5);
+      const top = app.topScores({ tab: 'day', level: 'normal', n: 5 });
+      el.protop.innerHTML = miniRows(app.topScores({ tab: 'day', level: 'pro', n: 3 }));
       el.ticker.innerHTML = top.length
         ? top.map((e, i) => `<li><i>${i + 1}</i>${esc(e.i)}<b>${e.o}</b></li>`).join('')
         : '<li>BE THE FIRST ON THE BOARD</li>';
@@ -61,12 +75,13 @@ export function createUI({ doc, win, app, audio }) {
   function onCard({ report: r }) {
     const best = Math.max(r.ratings.aim, r.ratings.sense, r.ratings.discipline);
     const st = r.stats;
-    const stat = (v, unit, name) => `<div><b>${v === null ? '-' : v + unit}</b><span>${name}</span></div>`;
+    const stat = (v, unit, name, note = '') => `<div><b>${v === null ? '-' : v + unit}${note}</b><span>${name}</span></div>`;
+    const onTime = st.smokeOnTime < st.smokeReads ? `<small>${st.smokeOnTime}/${st.smokeReads} on time</small>` : '';
     const diff = r.ovr - r.benchmark.ovr;
     el.report.innerHTML = `
-      <div class="c-top"><b>SCOUTED</b><span>SCOUTING CARD</span></div>
+      <div class="c-top"><b>SCOUTED</b><span>SCOUTING CARD</span><em class="badge ${r.level}">${LEVELS[r.level].name}</em></div>
       <div class="c-head">
-        <div class="c-ovr"><b>${r.ovr}</b><span>OVR</span></div>
+        <div class="c-ovr"><b>0</b><span>OVR</span></div>
         <div class="c-who">
           <div class="c-ini blank">???</div>
           <div class="c-late"><div class="c-role">${r.roleName}</div><div class="c-tier">${r.tier}</div></div>
@@ -74,7 +89,7 @@ export function createUI({ doc, win, app, audio }) {
         <div class="c-emblem c-late">${emblem(r.role)}</div>
       </div>
       <div class="bars">${BARS.map(([k, name]) => `<div class="bar ${r.role !== 'flex' && r.ratings[k] === best ? 'top' : ''}"><span>${name}</span><div class="track"><div class="fill"></div></div><b>0</b></div>`).join('')}</div>
-      <div class="c-stats">${stat(st.reactionMs, ' ms', 'REACTION')}${stat(st.accuracy, '%', 'ACCURACY')}${stat(st.smokeError, ' px', 'SMOKE ERROR')}${stat(st.baited, '', st.baited === 1 ? 'TIME BAITED' : 'TIMES BAITED')}</div>
+      <div class="c-stats">${stat(st.reactionMs, ' ms', 'REACTION')}${stat(st.accuracy, '%', 'ACCURACY')}${stat(st.smokeError, ' px', 'SMOKE ERROR', onTime)}${stat(st.baited, '', st.baited === 1 ? 'TIME BAITED' : 'TIMES BAITED')}</div>
       <div class="c-pro"><span>PRO BENCHMARK: ${esc(r.benchmark.label)}</span><b>${r.benchmark.ovr} OVR &nbsp; YOU ${diff > 0 ? '+' : diff < 0 ? '−' : '±'}${Math.abs(diff)}</b></div>
       <div class="c-rank"></div>`;
     const q = (s) => el.report.querySelector(s);
@@ -83,7 +98,8 @@ export function createUI({ doc, win, app, audio }) {
       fills: [...el.report.querySelectorAll('.fill')],
       nums: [...el.report.querySelectorAll('.bar b')],
       shown: [-1, -1, -1],
-      ovr: q('.c-ovr'), late: [...el.report.querySelectorAll('.c-late')], ini: q('.c-ini'), rank: q('.c-rank'),
+      hot: BARS.map(([k]) => r.role !== 'flex' && r.ratings[k] === best),
+      ovr: q('.c-ovr'), ovrNum: q('.c-ovr b'), ovrValue: r.ovr, ovrShown: 0, late: [...el.report.querySelectorAll('.c-late')], ini: q('.c-ini'), rank: q('.c-rank'),
       landed: false,
     };
     el.report.style.animation = 'none';  // restart the entrance animation
@@ -111,8 +127,9 @@ export function createUI({ doc, win, app, audio }) {
   }
 
   function renderTabs() {
+    el.rankTitle.textContent = `${LEVELS[app.level].name} BOARD`;
     for (const b of el.ranks.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === app.tab);
-    el.rankList.innerHTML = listRows(app.topScores(app.tab, 10), 10, app.entry.saved && app.entry.saved.id, 'me');
+    el.rankList.innerHTML = listRows(app.topScores(), 10, app.entry.saved && app.entry.saved.id, 'me');
   }
 
   const offs = [
@@ -147,7 +164,8 @@ export function createUI({ doc, win, app, audio }) {
       case 'ok': app.submitInitials(); break;
       case 'skip': app.skipInitials(); break;
       case 'tab': app.setTab(b.dataset.tab); break;
-      case 'play': app.startGame(); break;
+      case 'play': app.startGame({ again: true }); break;
+      case 'level': app.startGame({ level: b.dataset.level }); break;
       case 'fullscreen': toggleFullscreen(); break;
       case 'board': openBoard(); break;
       default: break;
@@ -156,8 +174,16 @@ export function createUI({ doc, win, app, audio }) {
   doc.addEventListener('click', onClick);
 
   // ---------- per frame ----------
-  function frame() {
+  function tipSparks(i) {                 // at the moving end of a bar
+    const s = doc.getElementById('stage').getBoundingClientRect();
+    const f = live.fills[i].getBoundingClientRect();
+    const k = s.width / 1920;
+    fx.sparks((f.right - s.left) / k, (f.top + f.height / 2 - s.top) / k, 3, live.hot[i]);
+  }
+
+  function frame(dt = 0) {
     if (app.mode !== 'card' || !live) return;
+    fx.frame(dt);
     const t = app.cardT;
     for (let i = 0; i < 3; i++) {
       const u = Math.max(0, Math.min(1, (t - CARD_BARS[i]) / CARD_BAR_FILL));
@@ -166,10 +192,19 @@ export function createUI({ doc, win, app, audio }) {
         live.shown[i] = v;
         live.fills[i].style.width = `${v}%`;
         live.nums[i].textContent = String(v);
+        if (!reduced && u < 1) tipSparks(i);
       }
+    }
+    const c = Math.max(0, Math.min(1, (t - (CARD_OVR - OVR_COUNT)) / OVR_COUNT));
+    const shown = Math.round(live.ovrValue * c);
+    if (c > 0) live.ovr.classList.add('count');
+    if (shown !== live.ovrShown) {
+      live.ovrShown = shown;
+      live.ovrNum.textContent = String(shown);
     }
     if (!live.landed && t >= CARD_OVR) {
       live.landed = true;
+      if (!reduced && live.ovrValue >= CONFETTI_OVR) fx.confetti();
       live.ovr.classList.add('on');
       for (const n of live.late) n.classList.add('on');
     }
@@ -182,7 +217,7 @@ export function createUI({ doc, win, app, audio }) {
   }
 
   return {
-    frame, toggleFullscreen, openBoard,
+    frame, toggleFullscreen, openBoard, fx,
     detach() {
       doc.removeEventListener('click', onClick);
       for (const off of offs) off();

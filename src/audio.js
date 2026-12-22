@@ -1,180 +1,341 @@
-// All sound is synthesised with WebAudio: no audio files. Every voice disconnects itself when done,
-// and the number of live voices is capped so a long booth day cannot pile up nodes.
-const MAX_VOICES = 32;
+// All sound is synthesised with WebAudio: no audio files.
+//   effects -> sfx bus --------------> master -> limiter -> speakers
+//        \-> room (convolver) --/        |
+//   music -> music bus -> duck ----------/
+// Every voice disconnects itself when done and the number of live voices is capped, so a long booth day
+// cannot pile up nodes. Music is scheduled from update(), once per frame: no timers.
+import { playStep, STEP, STEPS } from './music.js';
 
-export function createAudio() {
+const MAX_VOICES = 64;
+const MAX_MUSIC_VOICES = 64;
+const VOLUME = 0.7;
+const MUSIC = { attract: 0.42, play: 0.24, card: 0.24 }; // music level per screen
+const LOOKAHEAD = 0.25;                  // seconds of music scheduled ahead of the clock
+
+// context: only for tests that render offline.
+export function createAudio({ context = null } = {}) {
   let ctx = null;
-  let master = null;
+  let bus = null;                        // { sfx, room, music, duck, master }
   let noiseBuf = null;
+  let muted = false;
+  let sceneName = 'attract';
+  let step = 0;
+  let nextStep = 0;
   const voices = new Set();
+  const musicVoices = new Set();
 
+  function noiseBuffer(seconds, channels, shape) {
+    const n = Math.floor(ctx.sampleRate * seconds);
+    const buf = ctx.createBuffer(channels, n, ctx.sampleRate);
+    let seed = 12345;
+    for (let c = 0; c < channels; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < n; i++) {
+        seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+        d[i] = ((seed / 0x7fffffff) * 2 - 1) * shape(i / n);
+      }
+    }
+    return buf;
+  }
+
+  function gain(value, to) {
+    const g = ctx.createGain();
+    g.gain.value = value;
+    g.connect(to);
+    return g;
+  }
+
+  function build() {
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -9;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.12;
+    limiter.connect(ctx.destination);
+    const master = gain(VOLUME, limiter);
+    const room = ctx.createConvolver();
+    room.buffer = noiseBuffer(0.55, 2, (u) => Math.pow(1 - u, 3.2) * (u < 0.012 ? 0 : 1)); // a small arena
+    room.connect(gain(0.5, master));
+    const duck = gain(1, master);
+    bus = { master, room, duck, sfx: gain(1, master), music: gain(muted ? 0 : MUSIC[sceneName], duck) };
+    noiseBuf = noiseBuffer(1, 1, () => 1);
+  }
+
+  // Must be called from a click or key press: browsers keep audio off until then.
   function ensure() {
     if (ctx) {
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      if (ctx.state === 'suspended' && !context) ctx.resume().catch(() => {});
       return true;
     }
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
-    if (!AC) return false;
+    if (!context && !AC) return false;
     try {
-      ctx = new AC();
+      ctx = context || new AC();
+      build();
     } catch {
       ctx = null;
       return false;
     }
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14;
-    comp.ratio.value = 4;
-    master = ctx.createGain();
-    master.gain.value = 0.55;
-    master.connect(comp);
-    comp.connect(ctx.destination);
-    noiseBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.6), ctx.sampleRate);
-    const ch = noiseBuf.getChannelData(0);
-    let seed = 12345;
-    for (let i = 0; i < ch.length; i++) {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-      ch[i] = (seed / 0x7fffffff) * 2 - 1;
-    }
     return true;
   }
 
-  function ready() {
-    return ctx && ctx.state !== 'closed' && voices.size < MAX_VOICES;
+  function voice(set, src, nodes, t, dur) {
+    const v = { nodes: [src, ...nodes] };
+    set.add(v);
+    src.onended = () => finish(set, v);
+    src.start(t);
+    src.stop(t + dur + 0.03);
   }
 
-  function finish(v) {
-    voices.delete(v);
+  function finish(set, v) {
+    set.delete(v);
     for (const n of v.nodes) {
       try { n.disconnect(); } catch { /* already gone */ }
     }
   }
 
-  function out(gainNode, pan) {
-    if (pan && ctx.createStereoPanner) {
-      const p = ctx.createStereoPanner();
-      p.pan.value = Math.max(-1, Math.min(1, pan));
-      gainNode.connect(p);
-      p.connect(master);
-      return p;
-    }
-    gainNode.connect(master);
-    return null;
+  function envelope(t, dur, peak, attack) {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(dur, attack + 0.01));
+    return g;
   }
 
-  function tone(freq, { type = 'sine', dur = 0.12, gain = 0.15, attack = 0.005, slide = null, pan = 0, delay = 0 } = {}) {
-    if (!ready()) return;
+  // Connects an effect to the sfx bus, optionally panned, and sends `wet` of it to the room.
+  function out(node, pan, wet, nodes) {
+    let last = node;
+    if (pan && ctx.createStereoPanner) {
+      last = ctx.createStereoPanner();
+      last.pan.value = Math.max(-1, Math.min(1, pan));
+      node.connect(last);
+      nodes.push(last);
+    }
+    last.connect(bus.sfx);
+    if (wet) {
+      const send = gain(wet, bus.room);
+      last.connect(send);
+      nodes.push(send);
+    }
+  }
+
+  function tone(freq, { type = 'sine', dur = 0.12, gain: g0 = 0.15, attack = 0.005, slide = null, pan = 0, delay = 0, wet = 0 } = {}) {
+    if (voices.size >= MAX_VOICES) return;
     const t = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, t);
     if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + dur);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gain, t + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const g = envelope(t, dur, g0, attack);
     osc.connect(g);
-    const p = out(g, pan);
-    const v = { nodes: [osc, g, p].filter(Boolean) };
-    voices.add(v);
-    osc.onended = () => finish(v);
-    osc.start(t);
-    osc.stop(t + dur + 0.03);
+    const nodes = [g];
+    out(g, pan, wet, nodes);
+    voice(voices, osc, nodes, t, dur);
   }
 
-  function noise({ dur = 0.2, gain = 0.15, freq = 1200, q = 1, type = 'bandpass', sweepTo = null, pan = 0, delay = 0 } = {}) {
-    if (!ready()) return;
+  function noise({ dur = 0.2, gain: g0 = 0.15, attack = 0.004, freq = 1200, q = 1, type = 'bandpass', slide = null, pan = 0, delay = 0, wet = 0 } = {}) {
+    if (voices.size >= MAX_VOICES) return;
     const t = ctx.currentTime + delay;
     const src = ctx.createBufferSource();
     src.buffer = noiseBuf;
+    src.loop = true;
     const f = ctx.createBiquadFilter();
     f.type = type;
     f.frequency.setValueAtTime(freq, t);
-    if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
+    if (slide) f.frequency.exponentialRampToValueAtTime(slide, t + dur);
     f.Q.value = q;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const g = envelope(t, dur, g0, attack);
     src.connect(f);
     f.connect(g);
-    const p = out(g, pan);
-    const v = { nodes: [src, f, g, p].filter(Boolean) };
-    voices.add(v);
-    src.onended = () => finish(v);
-    src.start(t);
-    src.stop(t + dur + 0.03);
+    const nodes = [f, g];
+    out(g, pan, wet, nodes);
+    voice(voices, src, nodes, t, dur);
   }
 
-  const run = (freqs, step, opts) => freqs.forEach((f, i) => tone(f, { type: 'triangle', dur: 0.2, gain: 0.12, ...opts, delay: ((opts && opts.delay) || 0) + i * step }));
+  const run = (freqs, gap, opts = {}) => freqs.forEach((f, i) => tone(f, { type: 'triangle', dur: 0.2, gain: 0.12, wet: 0.2, ...opts, delay: (opts.delay || 0) + i * gap }));
+  const vary = (amount) => 1 + (Math.random() * 2 - 1) * amount; // so no two shots sound the same
+
+  // ---------- music instruments (music.js decides what they play) ----------
+  function note(type, freq, t, dur, level, cutoff, { detune = 0, attack = 0.005, cutTo = null, wet = 0 } = {}) {
+    if (musicVoices.size >= MAX_MUSIC_VOICES) return;
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.value = freq;
+    osc.detune.value = detune;
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(cutoff, t);
+    if (cutTo) f.frequency.exponentialRampToValueAtTime(cutTo, t + dur);
+    const g = envelope(t, dur, level, attack);
+    osc.connect(f);
+    f.connect(g);
+    g.connect(bus.music);
+    const nodes = [f, g];
+    if (wet) {
+      const send = gain(wet, bus.music);
+      const echo = ctx.createDelay(1);
+      echo.delayTime.value = STEP * 3;
+      g.connect(echo);
+      echo.connect(send);
+      nodes.push(send, echo);
+    }
+    voice(musicVoices, osc, nodes, t, dur + (wet ? STEP * 3 : 0));
+  }
+  function hiss(t, dur, level, freq) {
+    if (musicVoices.size >= MAX_MUSIC_VOICES) return;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const f = ctx.createBiquadFilter();
+    f.type = 'highpass';
+    f.frequency.value = freq;
+    const g = envelope(t, dur, level, 0.002);
+    src.connect(f);
+    f.connect(g);
+    g.connect(bus.music);
+    voice(musicVoices, src, [f, g], t, dur);
+  }
+  const synth = {
+    pad(freq, t, dur) { for (const d of [-9, 9]) note('sawtooth', freq, t, dur, 0.055, 700, { detune: d, attack: 0.25, cutTo: 1100 }); },
+    bass(freq, t, dur) { note('sawtooth', freq, t, dur, 0.34, 900, { cutTo: 180 }); note('sine', freq, t, dur, 0.28, 400); },
+    lead(freq, t, dur) { note('square', freq, t, dur, 0.075, 2600, { cutTo: 900, wet: 0.45 }); },
+    kick(t) {
+      if (musicVoices.size >= MAX_MUSIC_VOICES) return;
+      const osc = ctx.createOscillator();
+      osc.frequency.setValueAtTime(140, t);
+      osc.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+      const g = envelope(t, 0.2, 0.6, 0.002);
+      osc.connect(g);
+      g.connect(bus.music);
+      voice(musicVoices, osc, [g], t, 0.2);
+    },
+    snare(t) { hiss(t, 0.16, 0.16, 1800); },
+    hat(t, level, dur) { hiss(t, dur, 0.07 * level, 7500); },
+  };
 
   const SFX = {
     start() {
-      tone(220, { type: 'sawtooth', dur: 0.35, gain: 0.08, slide: 880 });
-      tone(660, { dur: 0.3, gain: 0.08, delay: 0.12, slide: 1320 });
+      tone(220, { type: 'sawtooth', dur: 0.35, gain: 0.1, slide: 880, wet: 0.4 });
+      tone(660, { dur: 0.3, gain: 0.1, delay: 0.12, slide: 1320, wet: 0.4 });
     },
     intro() {
-      noise({ dur: 0.35, gain: 0.2, freq: 300, sweepTo: 2600, q: 0.8 });
-      tone(110, { type: 'sawtooth', dur: 0.3, gain: 0.12, delay: 0.12, slide: 55 });
+      noise({ dur: 0.32, gain: 0.3, freq: 300, slide: 3200, q: 0.8, wet: 0.3 });
+      tone(110, { type: 'sawtooth', dur: 0.3, gain: 0.16, delay: 0.1, slide: 50, wet: 0.4 });
     },
-    beep({ high = false } = {}) {
-      tone(high ? 1320 : 660, { type: 'square', dur: high ? 0.28 : 0.09, gain: high ? 0.1 : 0.07 });
-      if (high) tone(1980, { type: 'triangle', dur: 0.28, gain: 0.07 });
+    turn() { run([659, 988], 0.09, { type: 'square', dur: 0.12, gain: 0.07 }); },
+    // step 0, 1, 2 rise in pitch; now is the strong one.
+    beep({ step: n = 0, now = false } = {}) {
+      if (now) {
+        tone(1047, { type: 'square', dur: 0.34, gain: 0.13, wet: 0.35 });
+        tone(1568, { type: 'triangle', dur: 0.34, gain: 0.16, wet: 0.35 });
+        tone(131, { dur: 0.22, gain: 0.35, slide: 60 });
+        return;
+      }
+      const f = [440, 554, 659][Math.min(2, n)];
+      tone(f, { type: 'square', dur: 0.1, gain: 0.09, wet: 0.15 });
+      tone(f / 4, { dur: 0.12, gain: 0.25, slide: f / 8 });
     },
     shot() {
-      noise({ dur: 0.05, gain: 0.55, freq: 5200, q: 0.5 });
-      noise({ dur: 0.18, gain: 0.45, freq: 1800, sweepTo: 220, type: 'lowpass', q: 0.8 });
-      tone(170, { type: 'triangle', dur: 0.12, gain: 0.35, attack: 0.002, slide: 45 });
+      const p = vary(0.07);
+      noise({ dur: 0.045, gain: 1.1, attack: 0.001, freq: 3800 * p, q: 0.4, type: 'highpass', wet: 0.5 });     // crack
+      noise({ dur: 0.16, gain: 0.8, attack: 0.001, freq: 2400 * p, slide: 260, q: 0.7, type: 'lowpass', wet: 0.7 }); // body and room tail
+      tone(165 * p, { dur: 0.17, gain: 0.85, attack: 0.002, slide: 42 });                                        // thump
     },
     hit({ big = false } = {}) {
-      tone(big ? 1760 : 1175, { type: 'triangle', dur: big ? 0.28 : 0.13, gain: 0.2, delay: 0.02 });
-      tone(big ? 2637 : 1760, { dur: big ? 0.4 : 0.12, gain: big ? 0.14 : 0.08, delay: 0.03 });
-      if (big) noise({ dur: 0.25, gain: 0.1, freq: 7000, type: 'highpass', delay: 0.02 });
+      const p = vary(0.03);
+      for (const [f, g, d] of [[2093, 0.13, 0.22], [3150, 0.08, 0.16], [4710, 0.045, 0.1]]) tone(f * p, { dur: d, gain: g, attack: 0.001, delay: 0.03, wet: 0.35 }); // ting
+      tone(120, { dur: 0.1, gain: 0.4, slide: 60, delay: 0.02 });                                              // thud
+      if (big) run([1047, 1319, 1568, 2093], 0.055, { dur: 0.26, gain: 0.13, delay: 0.07, wet: 0.5 });          // chime
     },
-    miss() { tone(190, { type: 'sawtooth', dur: 0.16, gain: 0.07, slide: 110, delay: 0.03 }); },
-    expired() { tone(330, { dur: 0.1, gain: 0.05, slide: 220 }); },
+    miss() { tone(190, { type: 'sawtooth', dur: 0.18, gain: 0.16, slide: 105, delay: 0.05 }); },
+    spawn() { tone(700, { dur: 0.06, gain: 0.2, slide: 1150 }); },
+    whiff() { noise({ dur: 0.24, gain: 0.5, attack: 0.03, freq: 1300, slide: 420, q: 1.2 }); },
     early() {
-      tone(160, { type: 'square', dur: 0.14, gain: 0.09 });
-      tone(120, { type: 'square', dur: 0.24, gain: 0.09, delay: 0.13 });
+      tone(160, { type: 'square', dur: 0.14, gain: 0.11 });
+      tone(120, { type: 'square', dur: 0.24, gain: 0.11, delay: 0.13 });
     },
-    swallow() { noise({ dur: 0.5, gain: 0.18, freq: 1600, sweepTo: 200, type: 'lowpass', q: 0.7 }); },
+    baited() {
+      for (const f of [116, 123]) tone(f, { type: 'sawtooth', dur: 0.42, gain: 0.17, attack: 0.01, delay: 0.05, wet: 0.2 }); // buzzer
+      tone(58, { type: 'square', dur: 0.42, gain: 0.1, delay: 0.05 });
+    },
+    hiss() { noise({ dur: 0.9, gain: 0.09, attack: 0.25, freq: 3600, slide: 1900, q: 0.6 }); },
+    swallow() { noise({ dur: 0.6, gain: 0.22, attack: 0.05, freq: 1600, slide: 200, type: 'lowpass', q: 0.7, wet: 0.2 }); },
     burst() {
-      noise({ dur: 0.55, gain: 0.4, freq: 240, sweepTo: 3200, type: 'lowpass', q: 0.7 });
-      tone(90, { dur: 0.3, gain: 0.25, slide: 40 });
+      noise({ dur: 0.6, gain: 0.5, attack: 0.03, freq: 220, slide: 3600, type: 'lowpass', q: 0.8, wet: 0.4 });
+      tone(85, { dur: 0.35, gain: 0.45, slide: 36 });
     },
     footstep({ pan = 0 } = {}) {
-      noise({ dur: 0.08, gain: 0.6, freq: 420, q: 1.4, pan });
-      tone(95, { dur: 0.08, gain: 0.25, slide: 55, pan });
-      noise({ dur: 0.08, gain: 0.5, freq: 520, q: 1.4, pan, delay: 0.17 });
-      tone(105, { dur: 0.08, gain: 0.22, slide: 60, pan, delay: 0.17 });
+      for (const [delay, f] of [[0, 420], [0.17, 500]]) {
+        noise({ dur: 0.08, gain: 0.6, freq: f, q: 1.4, pan, delay, wet: 0.25 });
+        tone(f / 4.4, { dur: 0.08, gain: 0.3, slide: f / 8, pan, delay });
+      }
     },
-    peek() { noise({ dur: 0.1, gain: 0.22, freq: 1500, sweepTo: 3000, q: 1.2, pan: 0.2 }); },
-    drillEnd() { run([523, 784], 0.09, { dur: 0.22 }); },
+    flicker({ pan = 0 } = {}) { noise({ dur: 0.28, gain: 0.7, attack: 0.05, freq: 700, slide: 1700, q: 1.6, pan }); },
+    peek() { noise({ dur: 0.12, gain: 1.1, freq: 1500, slide: 3000, q: 1.2, pan: 0.2 }); },
+    drillEnd() { run([523, 784, 1047], 0.08, { dur: 0.24, gain: 0.13 }); },
     bar({ n = 0 } = {}) {
-      tone(300 + n * 90, { type: 'sawtooth', dur: 0.6, gain: 0.07, slide: 620 + n * 200 });
-      tone(880 + n * 220, { type: 'triangle', dur: 0.2, gain: 0.12, delay: 0.6 });
+      tone(260 + n * 80, { type: 'sawtooth', dur: 0.62, gain: 0.08, slide: 620 + n * 200, wet: 0.2 });
+      tone(880 + n * 220, { type: 'triangle', dur: 0.22, gain: 0.15, delay: 0.62, wet: 0.4 });
     },
-    fanfare({ ovr = 0 } = {}) {
-      noise({ dur: 0.4, gain: 0.35, freq: 900, sweepTo: 120, type: 'lowpass', q: 0.7 });
-      tone(65, { dur: 0.5, gain: 0.4, slide: 40 });
-      run(ovr >= 70 ? [523, 659, 784, 1047, 1319] : ovr >= 50 ? [523, 659, 784, 1047] : [523, 659, 784], 0.1, { dur: 0.34, gain: 0.15, delay: 0.05 });
+    sting({ ovr = 0 } = {}) {              // the short victory sting when the OVR lands
+      noise({ dur: 0.5, gain: 0.5, freq: 1200, slide: 110, type: 'lowpass', q: 0.7, wet: 0.7 });
+      tone(65, { dur: 0.6, gain: 0.6, slide: 36 });
+      const tune = ovr >= 70 ? [440, 523, 659, 880, 1047, 1319] : ovr >= 50 ? [440, 523, 659, 880] : [440, 523, 659];
+      run(tune, 0.09, { type: 'sawtooth', dur: 0.3, gain: 0.07, delay: 0.04, wet: 0.5 });
+      run(tune.slice(-3).map((f) => f / 2), 0, { dur: 1.1, gain: 0.1, delay: 0.04 + tune.length * 0.09, wet: 0.6 });
     },
-    key() { tone(990, { type: 'triangle', dur: 0.04, gain: 0.07 }); },
-    submit() { run([784, 1047, 1568], 0.08, { dur: 0.18 }); },
-    error() { tone(220, { type: 'square', dur: 0.15, gain: 0.06 }); },
+    key() { tone(990, { type: 'triangle', dur: 0.06, gain: 0.25 }); },
+    submit() { run([784, 1047, 1568], 0.08, { dur: 0.2, gain: 0.14, wet: 0.4 }); },
+    error() { tone(220, { type: 'square', dur: 0.18, gain: 0.2 }); },
   };
+  const QUIET = new Set(['key', 'spawn', 'hiss']); // these do not push the music down
+
+  function setMusicLevel() {
+    if (bus) bus.music.gain.setTargetAtTime(muted ? 0 : MUSIC[sceneName], ctx.currentTime, 0.15);
+  }
 
   return {
     ensure,
     sfx(name, opts) {
-      const fn = SFX[name];
-      if (!fn || !ready()) return;
-      try { fn(opts); } catch { /* never let sound break the game */ }
+      if (!SFX[name] || !ctx || (ctx.state !== 'running' && !context)) return;
+      try {
+        SFX[name](opts);
+        if (!QUIET.has(name)) {
+          const t = ctx.currentTime;
+          bus.duck.gain.cancelScheduledValues(t);
+          bus.duck.gain.setTargetAtTime(0.35, t, 0.015);
+          bus.duck.gain.setTargetAtTime(1, t + 0.18, 0.22);
+        }
+      } catch { /* never let sound break the game */ }
     },
-    voiceCount: () => voices.size,
+    // Which screen the music plays for: attract, play or card.
+    scene(name) {
+      sceneName = name in MUSIC ? name : 'attract';
+      setMusicLevel();
+    },
+    // Call once per frame: schedules the next notes a little ahead of the audio clock.
+    update() {
+      if (!ctx || muted || (ctx.state !== 'running' && !context)) return;
+      const now = ctx.currentTime;
+      if (nextStep < now) nextStep = now + 0.05; // first note, or the tab was asleep
+      while (nextStep < now + LOOKAHEAD) {
+        playStep(synth, step, nextStep, sceneName === 'attract');
+        step = (step + 1) % STEPS;
+        nextStep += STEP;
+      }
+    },
+    setMusicMuted(m) {
+      muted = !!m;
+      setMusicLevel();
+    },
+    get musicMuted() { return muted; },
+    voiceCount: () => voices.size + musicVoices.size,
+    names: () => Object.keys(SFX),
     dispose() {
-      for (const v of [...voices]) finish(v);
-      if (ctx) ctx.close().catch(() => {});
+      for (const set of [voices, musicVoices]) for (const v of [...set]) finish(set, v);
+      if (ctx && !context) ctx.close().catch(() => {});
       ctx = null;
+      bus = null;
     },
   };
 }

@@ -1,5 +1,5 @@
 // Mouse first: one left button does everything. The keyboard is only an extra way to type initials,
-// plus F (full screen) and B (second screen) for booth staff. Attached once; returns a detach function.
+// plus F (full screen), B (second screen) and M (music on/off) for booth staff. Attached once; returns a detach function.
 export function attachInput({ win, doc, canvas, renderer, app, audio, ui }) {
   const toStage = (ev) => {
     const r = canvas.getBoundingClientRect();
@@ -26,6 +26,7 @@ export function attachInput({ win, doc, canvas, renderer, app, audio, ui }) {
       ev.preventDefault();
     } else if (k === 'f' || k === 'F') ui.toggleFullscreen();
     else if (k === 'b' || k === 'B') ui.openBoard();
+    else if (k === 'm' || k === 'M') audio.setMusicMuted(!audio.musicMuted); // while initials are open M is a letter
   };
 
   doc.addEventListener('pointerdown', onDown);
