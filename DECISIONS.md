@@ -79,3 +79,8 @@ The code is mostly written by AI coding agents (Claude Code), directed and play-
 - Decision: AI images are used only for the cover and thumbnail, NOT inside the game. The game keeps its code-drawn art
   (small, offline, readable). The Devpost text will say the cover art is AI-generated.
 - Omair also asked for a more 3D look inside the game: added to Task 07 for Junie in WebStorm (drawing only, same gameplay).
+
+## 22 Dec 2026, ~12:50 IST: Task 07 runs outside WebStorm
+
+- Omair could not use the computer ("i cant do anything right now"). To keep the 3D look moving, Task 07 runs in
+  Claude Code (Claude Max) in a terminal outside WebStorm. Task 05 (operator panel) stays reserved for Junie in WebStorm.

@@ -1,6 +1,7 @@
-# Task 07 (Junie in WebStorm): v3 polish
+# Task 07: v3 polish and 3D look
 
-Run this with Junie inside WebStorm, on branch `v3-last-seen`. Do not touch `main`. Do not push.
+Work on branch `v3-last-seen`. Do not touch `main`. Do not push.
+(Planned for Junie; Omair was not free on 22 Dec, so it runs in Claude Code outside WebStorm. Junie keeps Task 05.)
 Small fixes found in the 22 Dec review. Keep each change small and covered by `npm test`.
 
 1. Result card replay: draw only the LAST read's path in full; show the other 8 as faint dots
@@ -17,5 +18,5 @@ Small fixes found in the 22 Dec review. Keep each change small and covered by `n
    - Title and big words (HEADSHOT, WAVE 3): extruded 3D text with a bevel and shadow.
    - Respect the existing reduced-motion option. Keep 120+ fps at 1920x1080 and the file under 250 KB. No images or libraries: canvas drawing only.
    Add a before/after note to BUILD_LOG.md.
-6. Run `npm test` and `npm run build`. Add a short "v3.1 Junie polish" section to BUILD_LOG.md that says
-   these changes were made by Junie in WebStorm, then commit: `v3.1: Junie polish - 3D look, clearer card replay, debug handle hidden, audio warm-up`.
+6. Run `npm test` and `npm run build`. Add a short "v3.1 polish" section to BUILD_LOG.md that says honestly
+   which tool made the changes and where it ran, then commit: `v3.1: polish - 3D look, clearer card replay, debug handle hidden, audio warm-up`.
