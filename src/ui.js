@@ -83,20 +83,21 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
     el.report.innerHTML = `
       <div class="c-top"><b>LAST SEEN</b><span>${esc(r.event)} &nbsp; ${dateText(r.date)}</span><em class="badge ${r.level}">${LEVELS[r.level].name}</em></div>
       <div class="c-pic"></div>
-      <div class="c-head">
-        <div class="c-late"><div class="c-title">${titleName(r.title)}</div><div class="c-why">${esc(r.reason)}</div></div>
-        <div class="c-who"><div class="c-ini blank">_ _ _</div><div class="c-hint">TYPE YOUR INITIALS</div></div>
+      <div class="c-title c-late">${titleName(r.title)}</div>
+      <div class="c-row">
+        <div>
+          <div class="c-why c-late">${esc(r.reason)}</div>
+          <div class="c-stats c-late">${tile('', 'TIMING', timingText(r.timingMs))}${tile('', 'READ', readText(r.readPx))}${r.baited ? tile('c-bait', 'BAITED', r.baited) : ''}</div>
+        </div>
+        ${tile('c-score c-late', 'SCORE', '0')}
       </div>
-      <div class="c-stats c-late">
-        ${tile('', 'TIMING', timingText(r.timingMs))}${tile('', 'READ', readText(r.readPx))}${tile('c-score', 'SCORE', '0')}${r.baited ? tile('c-bait', 'BAITED', r.baited) : ''}
-      </div>
-      <div class="c-foot"><span class="c-pro c-late">${esc(pro.label)}${pro.label === 'PRO BOT' ? ' ON THE SAME READS' : ''}: ${timingText(pro.timingMs)} · ${readText(pro.readPx)} · ${num(pro.score)}</span><span class="c-rank"></span></div>`;
+      <div class="c-foot"><span class="c-ini blank">_ _ _</span><span class="c-hint">TYPE YOUR INITIALS</span><span class="c-pro c-late">${esc(pro.label)}${pro.label === 'PRO BOT' ? ' ON THE SAME READS' : ''}:<br>${timingText(pro.timingMs)} · ${readText(pro.readPx)} · ${num(pro.score)}</span><span class="c-rank"></span></div>`;
     const q = (s) => el.report.querySelector(s);
     q('.c-pic').appendChild(picture);
     replay.load(r.reads);
     replay.draw(0);
     live = {
-      score: r.score, shown: 0, scoreEl: q('.c-score b'), stats: q('.c-stats'), title: r.title, titleEl: q('.c-title'), party: r.percent >= CONFETTI_PERCENT,
+      score: r.score, shown: 0, scoreEl: q('.c-score b'), counts: [q('.c-stats'), q('.c-score')], title: r.title, titleEl: q('.c-title'), party: r.percent >= CONFETTI_PERCENT,
       late: [...el.report.querySelectorAll('.c-late')], ini: q('.c-ini'), hint: q('.c-hint'), rank: q('.c-rank'), landed: false,
     };
     el.report.style.animation = 'none';  // restart the entrance animation
@@ -192,7 +193,7 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
     replay.draw(reduced ? Infinity : t - REPLAY_START);
     if (!live.landed && t >= CARD_SCORE - COUNT_UP) {
       const shown = Math.round(live.score * Math.min(1, (t - (CARD_SCORE - COUNT_UP)) / COUNT_UP));
-      live.stats.classList.add('on');
+      for (const n of live.counts) n.classList.add('on');
       if (shown !== live.shown) { live.shown = shown; live.scoreEl.textContent = num(shown); }
     }
     if (!live.landed && t >= CARD_SCORE) {

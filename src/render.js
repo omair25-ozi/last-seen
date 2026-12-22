@@ -3,7 +3,7 @@
 import { W, H, TOP_BAR, INTRO_TIME, HERO_TIME, TURN_TIME, WAVE_TIME, OUTRO_TIME, WIPE_TIME } from './config.js';
 import { enemyAt, decoyAt, hiddenPath, smokeDepth, READS, LABELS } from './smoke.js';
 import { createRng } from './rng.js';
-import { calloutSpot, PLAY_AREA, DEMO_AREA, TITLE_AREA } from './callout.js';
+import { calloutSpot, resultSpot, PLAY_AREA, DEMO_AREA, RISE, POINTS_PX, STREAK_PX } from './callout.js';
 import {
   FONT, SKY, ICE, ORANGE, AMBER, RED, WHITE, TAU, BAND_COLOR, WELL, DECK, WORD_PX, clamp, clamp01, easeOut, pop,
   makeSprites, paintArena, paintWord, drawFigure, drawBug, drawOutline, drawHand,
@@ -27,6 +27,9 @@ const RESULTS = [...Object.keys(LABELS).map((band) => [LABELS[band], band === 'e
 // Every big word of a run. They are painted on the title screen, one at a time, so no word costs time during a read.
 const WORDS = [['LAST SEEN', WHITE], ['?', AMBER], ['SHOOT NOW!', AMBER], ['SHOOT', AMBER], ['NOW!', AMBER], ['3', WHITE], ['2', WHITE], ['1', WHITE],
   ['YOUR TURN', AMBER], ['WAVE 2', WHITE], ['WAVE 3', WHITE], ...RESULTS.map(([text, color]) => [text, color, RESULT_PX])];
+// The window on the title screen that shows the attract footage: the field without the space for the HUD. Nothing of the
+// footage is drawn outside it, and no text or button stands on it (the other half of the layout is in styles.css).
+export const VIEW = { x: 40, y: 376, w: 1070, h: (1070 * (H - TOP_BAR)) / W, k: 1070 / W };
 const CLOUD = { x: -200, y: -150, w: W + 400, h: H + 300, k: 0.45 }; // smoke is soft, so less than half size looks the same and costs a fifth
 
 export class Renderer {
@@ -51,7 +54,6 @@ export class Renderer {
     this.clock = 0;                      // visual time; pauses during hit-stop
     this.burst = 0;                      // visual time since the smoke burst
     this.shownPoints = 0;
-    this.small = 1;                      // big words shrink in the attract footage
     this.smoke = null;                   // puffs of the current read
     const dust = createRng('motes');
     this.motes = Array.from({ length: 26 }, () => ({ x: dust.range(0, W), y: dust.range(0, H), v: dust.range(8, 30), r: dust.range(1.5, 3.5) }));
@@ -71,6 +73,8 @@ export class Renderer {
     this.warmed = 0;                     // words painted ahead of time
     this.wells = [];                     // openings in the floor
     this.cloudBox = null;                // the part of the cloud canvas that is in use
+    this.still = makeCanvas();           // the title screen without the footage; painted once per screen size
+    this.stillReady = false;
   }
 
   resize(w, h, dpr = 1) {
@@ -87,6 +91,7 @@ export class Renderer {
     const g = this.layer.getContext('2d');
     this._stageSpace(g);
     this.wells = paintArena(g);
+    this.stillReady = false;
   }
 
   // After a change of skin: paint everything that was painted in advance again.
@@ -114,11 +119,11 @@ export class Renderer {
     this.stop = this.slow = this.shake = this.kick = this.flash = this.burst = this.shownPoints = 0;
     this.smoke = null;
     const on = {
-      shot: (s, demo) => this._onShot(s, demo),
+      shot: (s, demo) => this._onShot(s, demo ? session.demo.drill : session.drill, demo),
       ripple: ({ x, y }) => { for (let i = 0; i < 3; i++) this._ring(x, y, 12, 130, AMBER, 0.7, 8, i * 0.14); },
       decoy: ({ x, y }) => { for (let i = 0; i < 4; i++) this._add({ type: 'puff', x: x + (Math.random() - 0.5) * 90, y: y + (Math.random() - 0.5) * 90, size: 210, life: 0.5 }); },
       decoyStep: ({ x, y }) => this._ring(x, y, 8, 70, ORANGE, 0.4, 5),
-      reveal: (o, demo) => this._onReveal(o, demo),
+      reveal: (o, demo) => this._onReveal(o, demo ? session.demo.drill : session.drill, demo),
     };
     for (const type of Object.keys(on)) session.events.on(type, (p) => on[type](p, false));
     session.events.on('demo', ({ type, payload }) => { if (on[type]) on[type](payload, true); });
@@ -132,10 +137,9 @@ export class Renderer {
 
   _ring(x, y, r0, r1, color, life, w, delay = 0) { this._add({ type: 'ring', x, y, r0, r1, color, life, w, delay }); }
 
-  _text(text, x, y, size, color, life = 0.85) {
-    const half = Math.max(120, text.length * size * 0.33); // keep the whole word on the field
+  _text(text, { x, y }, size, color, life) {
     const word = RESULTS.some(([t, c]) => t === text && c === color); // the others (+933) change all the time: not worth painting ahead
-    this._add({ type: 'text', text, x: clamp(x, half, W - half), y: clamp(y, TOP_BAR + 90, H - 70), size, color, life, word });
+    this._add({ type: 'text', text, x, y, size, color, life, word });
   }
 
   // Sparks fly up from the floor (z is their height), fall back, bounce once and go out.
@@ -157,36 +161,36 @@ export class Renderer {
     if (big) this._add({ type: 'glow', x, y, size: 420, sprite: 'white', life: 0.14 });
   }
 
-  _onShot(s) {
+  _onShot(s, drill, demo) {
     this.kick = 1;
     const from = { x: W / 2, y: H + 120 };
     this._add({ type: 'tracer', x: s.x, y: s.y, a: Math.atan2(s.y - from.y, s.x - from.x), len: Math.min(400, Math.hypot(s.x - from.x, s.y - from.y)), life: 0.12 });
     this._add({ type: 'flash', x: s.x, y: s.y, rot: Math.random() * TAU, life: 0.09 });
     this._add({ type: 'shell', x: s.x + 24, y: s.y + 26, z: 20, vx: 220 + Math.random() * 140, vy: 40 + Math.random() * 60, vz: 420 + Math.random() * 160, rot: Math.random() * 6, spin: 16 + Math.random() * 10, life: 0.7 });
     if (s.band !== 'early' && s.band !== 'bait') return; // the reveal shows the rest
-    this._text(s.label, W / 2, 300, s.band === 'bait' ? 190 : 150, s.band === 'bait' ? BAND_COLOR.bait : RED, 1.3);
+    const at = resultSpot(s, drill.read, drill.tm, { rt: drill.rt, area: demo ? DEMO_AREA : PLAY_AREA });
+    if (at) this._text(s.label, at, at.size, s.band === 'bait' ? BAND_COLOR.bait : RED, 1.3);
     if (s.decoy) {
       for (let i = 0; i < 2; i++) this._ring(s.decoy.x, s.decoy.y, 40, 170, BAND_COLOR.bait, 0.7, 12, i * 0.15);
       if (!this.reduced) this.shake = SHAKE_T;
     }
   }
 
-  _onReveal(o, demo) {
+  _onReveal(o, drill, demo) {
     this.burst = 0;
     this._ring(o.tx, o.ty, 30, 620, '#CFE4FF', 0.6, 22);  // the shockwave that blows the smoke away
-    if (o.band === 'late') this._text(o.label, W / 2, 300, 150, RED, 1.2);
-    if (o.error === null) return;        // no shot on time: the big word has been shown already
+    if (o.band === 'early' || o.band === 'bait') return; // the big word has been shown already
+    const at = resultSpot(o, drill.read, drill.tm, { truthAt: drill.truthAt, area: demo ? DEMO_AREA : PLAY_AREA, points: !demo && o.error !== null });
+    if (at) this._text(o.label, at, at.size, o.band === 'late' ? RED : BAND_COLOR[o.band], 1.2);
+    if (o.error === null) return;
     const head = o.band === 'head';
     if (head || o.band === 'hit') {
       this._impact(o.tx, o.ty, head);
       this._add({ type: 'hitmark', x: o.x, y: o.y, color: head ? RED : WHITE, life: 0.35 });
     }
     if (head && !this.reduced) this.slow = SLOW_MO;
-    const side = o.ty > 400 ? -1 : 1;
-    this._text(o.label, clamp(o.tx, 420, W - 420), o.ty + side * 140, head ? 150 : 120, BAND_COLOR[o.band], 1.2);
-    if (demo) return;
-    this._text(`+${o.points}`, clamp(o.tx, 420, W - 420), o.ty + side * 235, 72, WHITE, 1.2);
-    if (o.streak >= 3) this._text(`x${o.streak} STREAK`, W / 2, o.ty > 560 ? 230 : 960, 104, ORANGE, 1.4);
+    if (at && at.points) this._text(`+${o.points}`, at.points, POINTS_PX, WHITE, 1.2);
+    if (at && at.streak) this._text(`x${o.streak} STREAK`, at.streak, STREAK_PX, ORANGE, 1.4);
   }
 
   // ---------- frame ----------
@@ -206,12 +210,58 @@ export class Renderer {
     if (app.mode === 'attract') this._warmWord();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
+    if (app.mode === 'attract') { this._drawTitle(app, dt); return; }
     ctx.drawImage(this.layer, 0, 0);
     this._stageSpace(ctx);
     this._drawWells();
     this._stageSpace(ctx, this.sx, this.sy);
-    const demo = app.mode === 'attract';
-    const s = demo ? app.demo : app.session;
+    this._scene(app, dt, app.session, false);
+  }
+
+  // The title screen: a floor that stands still, the title, and the footage in its own window. Nothing moves outside it.
+  _drawTitle(app, dt) {
+    const ctx = this.ctx;
+    const { scale, ox, oy, dpr } = this;
+    if (!this.stillReady) this._paintStill();
+    ctx.drawImage(this.still, 0, 0);
+    this._stageSpace(ctx);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(VIEW.x, VIEW.y, VIEW.w, VIEW.h);
+    ctx.clip();
+    ctx.drawImage(this.layer, ox * dpr, (oy + TOP_BAR * scale) * dpr, W * scale * dpr, (H - TOP_BAR) * scale * dpr, VIEW.x, VIEW.y, VIEW.w, VIEW.h);
+    this.scale = scale * VIEW.k;           // from here on the stage is the window
+    this.ox = ox + VIEW.x * scale;
+    this.oy = oy + (VIEW.y - TOP_BAR * VIEW.k) * scale;
+    this._stageSpace(ctx);
+    this._drawWells();
+    this._stageSpace(ctx, this.sx, this.sy);
+    this._scene(app, dt, app.demo, true);
+    Object.assign(this, { scale, ox, oy });
+    ctx.restore();
+  }
+
+  // Everything on the title screen that stands still: the floor, the 3D title and the frame of the window.
+  _paintStill() {
+    const { ctx, still } = this;
+    still.width = this.canvas.width;
+    still.height = this.canvas.height;
+    const g = this.ctx = still.getContext('2d');  // the drawing functions below paint here for a moment
+    g.drawImage(this.layer, 0, 0);
+    this._stageSpace(g);
+    this._drawWells(true);
+    g.fillStyle = 'rgba(4,9,26,0.45)';     // pushed back, so the title and the button read first
+    g.fillRect(-W, -H, W * 3, H * 3);
+    this._word('LAST SEEN', W / 2, 154, 246, WHITE);
+    g.strokeStyle = SKY;
+    g.lineWidth = 4;
+    g.strokeRect(VIEW.x - 2, VIEW.y - 2, VIEW.w + 4, VIEW.h + 4);
+    this.ctx = ctx;
+    this.stillReady = true;
+  }
+
+  _scene(app, dt, s, demo) {
+    const ctx = this.ctx;
     this._moveLight(dt);
     if (app.mode === 'card' || !s) {
       ctx.save();
@@ -224,11 +274,10 @@ export class Renderer {
     const ghost = s.phase === 'demo' ? s.demo : null;
     const cursor = demo ? app.demoBot.cursor : ghost ? ghost.cursor : this.pointer;
     if (demo) this.pointer = { ...cursor };
-    this.small = demo ? 0.6 : 1;
     const d = ghost ? ghost.drill : s.drill;
     if (d.phase === 'wave') this.smoke = null;
-    else if (s.phase === 'demo' || s.phase === 'drill' || s.phase === 'outro') this._drawSmoke(d, s.phase !== 'outro');
-    this._drawFx(dt, demo);
+    else if (s.phase === 'demo' || s.phase === 'drill' || s.phase === 'outro') this._drawSmoke(d, s.phase !== 'outro', ghost ? DEMO_AREA : PLAY_AREA);
+    this._drawFx(dt);
     this._bloom();
     this._stageSpace(ctx, this.sx, this.sy);
     if (s.phase === 'intro') this._drawIntro(s, demo);
@@ -245,13 +294,7 @@ export class Renderer {
       ctx.restore();
     }
     if (!demo) this._drawWipe(s);
-    if (demo && s.phase !== 'intro') {                          // push the footage back so the title and buttons read first
-      ctx.fillStyle = 'rgba(4,9,26,0.3)';
-      ctx.fillRect(-W, -H, W * 3, H * 3);
-    }
-    if (demo) {
-      this._word('LAST SEEN', W / 2, 154, 246, WHITE);
-    } else {
+    if (!demo) {
       this._stageSpace(ctx);
       this._drawHud(s, dt);
     }
@@ -260,9 +303,9 @@ export class Renderer {
   }
 
   // The lower deck, seen through the openings in the floor. It slides slowly and less than the floor would: that is the depth.
-  _drawWells() {
+  _drawWells(still = this.reduced) {
     const ctx = this.ctx;
-    const t = this.reduced ? 0 : this.clock;
+    const t = still ? 0 : this.clock;
     const dx = t * 9, dy = Math.sin(t * 0.11) * 60 + 60;
     const { deck, grate } = this.sprites;
     const mx = this.ox / this.scale, my = this.oy / this.scale; // on odd-shaped screens the floor goes past the stage
@@ -433,9 +476,9 @@ export class Renderer {
   }
 
   // The place for 3-2-1 and SHOOT NOW! in this read; found once.
-  _spot(d) {
+  _spot(d, area) {
     const cloud = this._puffs(d.read);
-    if (cloud.spot === undefined) cloud.spot = calloutSpot(d.read, d.tm, this.small < 1 ? TITLE_AREA : d.cards ? PLAY_AREA : DEMO_AREA);
+    if (cloud.spot === undefined) cloud.spot = calloutSpot(d.read, d.tm, area);
     return cloud.spot;
   }
 
@@ -522,7 +565,7 @@ export class Renderer {
     show();
   }
 
-  _drawSmoke(d, live) {
+  _drawSmoke(d, live, area) {
     const ctx = this.ctx;
     const { tm, read: r, outcome: o } = d;
     const revealed = d.revealAt !== null;
@@ -555,7 +598,7 @@ export class Renderer {
     if (revealed) this._truth(d, o, e, burst);
 
     if (!live) return;
-    const spot = this._spot(d);
+    const spot = this._spot(d, area);
     if (!spot) return;
     if (d.phase === 'count') {
       const t = (d.rt - tm.count) / tm.beat;
@@ -690,11 +733,11 @@ export class Renderer {
     ctx.fill();
   }
 
-  // The picture behind the title: footprints, the marker, the smoke and the question. It says what the game is.
+  // The first picture in the window on the title screen: footprints, the marker, the smoke and the question. It says what the game is.
   _drawHero(t) {
     const ctx = this.ctx;
-    const y = 535;
-    const read = this.heroRead ||= { smoke: { x: 1240, y, a: 400, b: 105, rot: 0, seed: 11 } };
+    const y = 590;                        // the middle of the window
+    const read = this.heroRead ||= { smoke: { x: 1240, y, a: 440, b: 200, rot: 0, seed: 11 } };
     ctx.save();
     ctx.globalAlpha = Math.min(1, t / 0.3 + (this.reduced ? 1 : 0.6)) * clamp01((HERO_TIME - t) / 0.3);
     const alpha = ctx.globalAlpha;
@@ -703,7 +746,7 @@ export class Renderer {
     this._lastSeen({ x: 775, y: y - 14, angle: 0 }, alpha, 2.3, 44);
     ctx.restore();
     const beat = t % 1.5;                 // the crosshair keeps guessing
-    const spots = [[1080, 515], [1400, 530], [1240, 505]];
+    const spots = [[1060, y - 40], [1440, y + 30], [1250, y - 70]];
     const n = Math.floor(t / 1.5);
     const a = spots[n % 3], b = spots[(n + 1) % 3];
     const u = this.reduced ? 0 : easeOut(clamp01((beat - 0.9) / 0.5));
@@ -826,7 +869,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawFx(dt, demo) {
+  _drawFx(dt) {
     const ctx = this.ctx;
     let n = 0;
     for (const f of this.fx) {
@@ -841,8 +884,7 @@ export class Renderer {
         if (f.z < 0) { f.z = 0; f.vz *= -0.4; f.vx *= 0.5; f.vy *= 0.5; } // back on the floor
       }
       if (f.type === 'text') {
-        if (demo && f.y < 470) continue; // the attract title lives up there
-        const y = f.y - 46 * easeOut(u), size = f.size * this.small * (0.6 + 0.4 * pop(f.t / 0.14)), alpha = clamp01((1 - u) * 2.5);
+        const y = f.y - RISE * easeOut(u), size = f.size * (0.6 + 0.4 * pop(f.t / 0.14)), alpha = clamp01((1 - u) * 2.5);
         if (f.word) this._word(f.text, f.x, y, size, f.color, alpha, RESULT_PX);
         else this._type(f.text, f.x, y, size, f.color, alpha, 'center', 6);
         continue;

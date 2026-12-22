@@ -1,6 +1,6 @@
 {
   "name": "last-seen",
-  "version": "3.1.0",
+  "version": "3.3.0",
   "description": "LAST SEEN: the enemy ran into the smoke. Where are they NOW? A mouse-only smoke-read shooter for event booths.",
   "type": "module",
   "private": true,

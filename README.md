@@ -7,7 +7,7 @@ shoot where the enemy is **now**. After six or nine reads the card shows the tru
 far off you were and how close to the beat. Three initials put you on the live leaderboard on a second screen, and the game
 resets itself for the next fan.
 
-Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Version 3.2.
+Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Version 3.3.
 
 > Fan-made booth game. Not affiliated with or endorsed by Cloud9 or JetBrains.
 > All art and sound is original and made in code. No third-party game names, maps, characters or assets are used.
@@ -32,7 +32,7 @@ it is YOUR TURN. Any click skips the demo, and PLAY AGAIN leaves it out. A first
 
 **Difficulty**
 
-One click anywhere on the title screen starts NORMAL. Two buttons below start EASY or PRO instead.
+One click anywhere on the title screen starts NORMAL. Two buttons under CLICK TO PLAY start EASY or PRO instead.
 
 | | EASY | NORMAL | PRO |
 |---|---|---|---|
@@ -165,7 +165,7 @@ npm run package                 # release/web/index.html and release/last-seen-w
 | `src/leaderboard.js`, `src/operator.js` | Local leaderboard, operator settings and stats, benchmark, crash recovery, CSV export and panel |
 | `src/sync.js`, `src/board.js` | Messages between windows; the second screen |
 | `src/render.js`, `src/art.js`, `src/cardfx.js` | Scenes and effects; the painted art; confetti on the card |
-| `src/callout.js` | Finds the place for 3-2-1 and SHOOT NOW! where they do not cover the smoke |
+| `src/callout.js` | Finds the place for 3-2-1, SHOOT NOW! and the result words where they cover neither the smoke nor the truth |
 | `src/audio.js`, `src/music.js` | WebAudio sounds and mixer; the music loop |
 | `src/operator-hooks.js` | Recorder, board and skin hooks used by the panel and keyboard shortcuts |
 | `src/recorder.js` | Clip recorder |

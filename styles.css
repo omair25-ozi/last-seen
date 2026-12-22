@@ -36,17 +36,19 @@ h2 { font-size: 40px; letter-spacing: 0.12em; color: var(--ice); }
 .attract .logo { position: absolute; left: 0; right: 0; top: 36px; font-size: 236px; }
 .attract .logo { color: transparent; text-shadow: none; } /* the canvas draws it in 3D (render.js) */
 .tagline { position: absolute; left: 0; right: 0; top: 272px; font-size: 84px; letter-spacing: 0.04em; color: var(--ice); text-shadow: 0 4px 20px var(--navy); }
+/* The footage plays in a window on the left that the canvas draws (VIEW in render.js: x 40-1110, y 376-922).
+   Everything to click or read stands beside it or below it. */
 .cta {
-  position: absolute; left: 50%; top: 696px; width: 1100px; margin-left: -550px; padding: 20px 0 14px;
-  font-size: 98px; font-style: italic; line-height: 1; color: #1B0A00;
+  position: absolute; left: 1164px; top: 384px; width: 700px; padding: 22px 0 8px;
+  font-size: 128px; font-style: italic; line-height: 0.92; color: #1B0A00;
   background: linear-gradient(100deg, #FF7A1A, #FFB057);
   clip-path: polygon(34px 0, 100% 0, calc(100% - 34px) 100%, 0 100%);
   animation: pulse 1.1s ease-in-out infinite;
 }
-@keyframes pulse { 50% { transform: scale(1.055); filter: brightness(1.18); } }
-.levels { position: absolute; left: 50%; top: 848px; width: 1000px; margin-left: -500px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+@keyframes pulse { 50% { transform: scale(1.03); filter: brightness(1.18); } }
+.levels { position: absolute; left: 1154px; top: 668px; width: 720px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .levels button {
-  height: 78px; display: flex; align-items: center; justify-content: center; gap: 24px; padding-top: 4px;
+  height: 84px; display: flex; align-items: center; justify-content: center; gap: 20px; padding-top: 4px;
   background: rgba(4, 16, 44, 0.92); border: 4px solid var(--sky); transition: background 0.12s;
 }
 .levels b { font-size: 56px; font-style: italic; }
@@ -56,9 +58,10 @@ h2 { font-size: 40px; letter-spacing: 0.12em; color: var(--ice); }
 .levels button:hover { background: var(--sky); }
 .levels button[data-level="pro"]:hover { background: #C9520B; }
 .levels button:hover span { color: #fff; }
-.protop { position: absolute; right: 28px; top: 676px; width: 346px; height: 252px; padding: 18px 20px; background: rgba(4, 12, 34, 0.86); border: 3px solid var(--orange); }
+.protop { position: absolute; left: 1154px; top: 774px; width: 720px; height: 150px; padding: 6px 28px 0; display: grid; grid-template-columns: 1fr 340px; align-items: center; background: rgba(4, 12, 34, 0.86); border: 3px solid var(--orange); }
 .protop h2, .b-pro h2 { color: var(--amber); }
-.protop h2 { font-size: 32px; letter-spacing: 0.06em; margin-bottom: 8px; }
+.protop h2 { font-size: 44px; letter-spacing: 0.04em; text-align: left; }
+.protop .mini li { font-size: 40px; line-height: 1.1; }
 .mini li { display: grid; grid-template-columns: 34px 1fr auto; align-items: baseline; font-size: 50px; line-height: 1.24; text-align: left; }
 .mini li i { font-size: 30px; font-style: normal; color: var(--dim); }
 .mini li b { color: var(--amber); }
@@ -80,7 +83,7 @@ h2 { font-size: 40px; letter-spacing: 0.12em; color: var(--ice); }
 /* ---------- result card ---------- */
 .cardview { position: absolute; inset: 0; pointer-events: auto; }
 .card {
-  position: absolute; left: 60px; top: 50px; width: 1180px; height: 980px; padding: 30px 56px;
+  position: absolute; left: 60px; top: 50px; width: 1180px; height: 980px; padding: 22px 56px;
   background:
     linear-gradient(115deg, transparent 0 55%, rgba(155, 228, 255, 0.10) 55% 63%, transparent 63% 68%, rgba(155, 228, 255, 0.06) 68% 71%, transparent 71%),
     linear-gradient(160deg, #0F3C78 0%, #0B2350 38%, #071430 100%);
@@ -108,34 +111,36 @@ h2 { font-size: 40px; letter-spacing: 0.12em; color: var(--ice); }
 .badge { display: inline-block; padding: 5px 20px 1px; font-size: 34px; font-style: italic; color: var(--navy); background: var(--ice); }
 .badge.easy { background: #7BE3B0; }
 .badge.pro { background: var(--orange); color: #1B0A00; }
-.c-pic { margin-top: 8px; height: 545px; }
+.c-pic { margin-top: 6px; height: 545px; }
 .replay { display: block; width: 1068px; height: 545px; border: 3px solid var(--line); }
 .c-late { opacity: 0; transition: opacity 0.25s; }
 .c-late.on { opacity: 1; }
-.c-head { display: grid; grid-template-columns: 1fr 330px; align-items: center; height: 136px; margin-top: 8px; }
-.c-title { font-size: 78px; line-height: 1; font-style: italic; color: var(--amber); white-space: nowrap; }
-.c-why { margin-top: 4px; font-size: 36px; line-height: 1.1; color: #fff; white-space: nowrap; }
-.c-who { text-align: right; }
-.c-ini { font-size: 112px; line-height: 0.95; letter-spacing: 0.06em; }
-.c-ini.blank { color: rgba(155, 228, 255, 0.45); }
-.c-hint { height: 26px; font-size: 28px; line-height: 1; letter-spacing: 0.04em; color: var(--sky); visibility: hidden; }
-.c-hint.on:not(.off) { visibility: visible; }
-.c-stats { display: flex; gap: 14px; margin-top: 8px; }
-.c-stats div { flex: 1 1 auto; padding: 10px 20px 4px; background: rgba(4, 12, 34, 0.55); }
-.c-stats span { display: block; font-size: 24px; line-height: 1; color: var(--ice); letter-spacing: 0.08em; }
-.c-stats b { display: block; font-size: 50px; line-height: 1.15; white-space: nowrap; }
-.c-stats .c-score { background: linear-gradient(100deg, #FF7A1A, #FFB057); color: #1B0A00; }
-.c-stats .c-score span { color: #1B0A00; }
+/* The title and the score are the two biggest things on the whole screen: nothing else may be larger than 100px. */
+.c-title { margin-top: 10px; font-size: 128px; line-height: 0.92; font-style: italic; color: var(--amber); white-space: nowrap; }
+.c-row { display: grid; grid-template-columns: 1fr 372px; gap: 16px; height: 146px; }
+.c-why { font-size: 36px; line-height: 50px; color: #fff; white-space: nowrap; }
+.c-stats { display: flex; gap: 12px; margin-top: 6px; }
+.c-stats div { flex: 1 1 auto; height: 90px; padding: 12px 14px 0; background: rgba(4, 12, 34, 0.55); }
+.c-row span { display: block; font-size: 24px; line-height: 1; color: var(--ice); letter-spacing: 0.08em; }
+.c-stats b { display: block; font-size: 42px; line-height: 1.15; white-space: nowrap; }
 .c-stats .c-bait b { color: #FF5FD2; }
-.c-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; height: 52px; padding-right: 30px; }
-.c-pro { font-size: 23px; color: var(--ice); white-space: nowrap; }
-.c-rank { font-size: 46px; line-height: 1; color: var(--amber); font-style: italic; white-space: nowrap; }
+.c-score { padding: 8px 0 0; text-align: center; background: linear-gradient(100deg, #FF7A1A, #FFB057); color: #1B0A00; }
+.c-row .c-score span { color: #1B0A00; }
+.c-score b { display: block; font-size: 128px; line-height: 0.84; }
+.c-foot { display: flex; align-items: center; gap: 18px; margin-top: 8px; height: 54px; padding-right: 30px; white-space: nowrap; }
+.c-ini { font-size: 60px; line-height: 1; letter-spacing: 0.04em; }
+.c-ini.blank { position: relative; top: -14px; color: rgba(155, 228, 255, 0.45); }
+.c-hint { font-size: 28px; letter-spacing: 0.04em; color: var(--sky); visibility: hidden; }
+.c-hint.on { visibility: visible; }
+.c-hint.off { display: none; }
+.c-pro { margin-left: auto; font-size: 23px; line-height: 26px; color: var(--ice); } /* two lines: the benchmark has three numbers, and the rank stands beside it */
+.c-rank { font-size: 35px; color: var(--amber); font-style: italic; }
 
 .side { position: absolute; left: 1290px; top: 50px; width: 570px; height: 980px; }
 .panel { padding: 30px 32px; background: var(--panel); border: 3px solid var(--line); }
 .entry h2, .entry .err { text-align: center; }
 .slots { display: flex; justify-content: center; gap: 20px; margin: 20px 0 6px; }
-.slots span { width: 124px; height: 140px; font-size: 118px; line-height: 146px; text-align: center; background: rgba(0, 174, 239, 0.12); border-bottom: 8px solid var(--line); }
+.slots span { width: 124px; height: 140px; font-size: 100px; line-height: 146px; text-align: center; background: rgba(0, 174, 239, 0.12); border-bottom: 8px solid var(--line); }
 .slots span.cur { border-color: var(--orange); animation: blink 0.9s steps(2) infinite; }
 @keyframes blink { 50% { background: rgba(255, 122, 26, 0.25); } }
 .err { height: 44px; font-size: 34px; color: var(--red); }

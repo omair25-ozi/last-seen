@@ -1,15 +1,17 @@
-// v3.1: the words never cover the smoke, the card shows one read, the debug handle is hidden, sound is ready before the click.
+// v3.1, v3.1.1 and v3.3: the big words never cover the smoke or the truth (nine and six reads), nothing on the title screen stands on the footage, the card shows one read, the debug handle is hidden, sound is ready before the click.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calloutSpot, boxClear, PLAY_AREA, DEMO_AREA, TITLE_AREA } from '../src/callout.js';
-import { generateReads, smokeTiming, smokeDepth, demoRead, enemyAt, hiddenPath } from '../src/smoke.js';
+import { readFileSync } from 'node:fs';
+import { calloutSpot, resultSpot, boxClear, PLAY_AREA, DEMO_AREA } from '../src/callout.js';
+import { generateReads, smokeTiming, smokeDepth, demoRead, enemyAt, decoyAt, hiddenPath, bandFor, GRACE, LABELS } from '../src/smoke.js';
 import { LEVELS } from '../src/levels.js';
-import { debugHandle } from '../src/rng.js';
 import { attachInput } from '../src/input.js';
 import { Replay } from '../src/replay.js';
 import { Session } from '../src/session.js';
 import { BOTS, playSession } from '../src/bots.js';
 import { H } from '../src/config.js';
+import { VIEW } from '../src/render.js';
+import { createRng, debugHandle } from '../src/rng.js';
 import { fakeCanvas } from './helpers.js';
 
 // Checked point by point, without the maths the game uses: 1 = the edge of the cloud the player has to search.
@@ -17,7 +19,7 @@ function assertOffSmoke(spot, read, name) {
   for (let i = 0; i <= 20; i++) {
     for (let j = 0; j <= 10; j++) {
       const x = spot.x + (i / 20 - 0.5) * spot.w, y = spot.y + (j / 10 - 0.5) * spot.h;
-      assert.ok(smokeDepth(read.smoke, x, y) > 1, `${name}: SHOOT NOW! covers the smoke`);
+      assert.ok(smokeDepth(read.smoke, x, y) > 1, `${name}: a word covers the smoke`);
     }
   }
 }
@@ -42,15 +44,154 @@ test('SHOOT NOW! never covers the smoke or the marker, on any level, and stays b
   assert.ok(high > 50 && below / high > 0.9, `a cloud at the top has the words below it: ${below} of ${high}`);
 });
 
-test('the words also fit in the ghost demo and between title and button', () => {
-  const quick = smokeTiming({ beat: 0.55, window: 0.6 }, { spot: 0.3, run: 1, enter: 0.15, reveal: 2 });
-  assertOffSmoke(calloutSpot(demoRead(quick), quick, DEMO_AREA), demoRead(quick), 'demo');
-  for (let i = 0; i < 6; i++) {
-    for (const r of generateReads(`demo-${i}`)) {
-      const s = calloutSpot(r, smokeTiming(LEVELS.normal), TITLE_AREA);
-      if (s) assertOffSmoke(s, r, `title demo-${i}`); // no room: no words
+// All the space a word uses, on its way up too, against the points it must leave free. air: px around each point.
+const covers = (box, p, air = 0) => Math.abs(p.x - box.x) < box.w / 2 + air && Math.abs(p.y - box.y) < box.h / 2 + air;
+const onScreen = (b, a = PLAY_AREA) => b.x - b.w / 2 >= a.x0 - 1 && b.x + b.w / 2 <= a.x1 + 1 && b.y - b.h / 2 >= a.y0 - 1 && b.y + b.h / 2 <= a.y1 + 1;
+
+// The truth, straight from the game logic: the enemy, the hidden run every 10 ms, and the shot.
+function assertOffTruth(box, read, tm, truthAt, shot, name) {
+  assert.ok(!covers(box, enemyAt(read, truthAt), 60), `${name} covers the enemy`);
+  for (let t = tm.watch; t <= truthAt; t += 0.01) assert.ok(!covers(box, enemyAt(read, t)), `${name} covers the hidden path`);
+  for (const p of hiddenPath(read, tm.watch, truthAt)) assert.ok(!covers(box, p, 8), `${name} covers the dotted line`);
+  if (shot) assert.ok(!covers(box, shot, 18), `${name} covers the shot`);
+}
+
+test('TOO EARLY, BAITED and TOO LATE never cover the smoke, the enemy or the decoy, over 5,400 reads', () => {
+  const seen = { early: 0, bait: 0, late: 0 };
+  let small = 0;
+  for (const [level, cfg] of Object.entries(LEVELS)) {
+    const tm = smokeTiming(cfg);
+    for (let i = 0; i < 200; i++) {
+      const rng = createRng(`words-${i}`);
+      for (const r of generateReads(`seed-${i}`, cfg)) {
+        const shots = [{ band: 'early', rt: rng.range(tm.spot, r.decoy ? r.decoy.at : tm.now - GRACE) }, { band: 'late', rt: tm.late }];
+        if (r.decoy) shots.push({ band: 'bait', rt: rng.range(r.decoy.at, tm.now - GRACE) });
+        for (const { band, rt } of shots) {
+          const name = `${level} seed-${i} read ${r.index} ${LABELS[band]}`;
+          const truthAt = band === 'late' ? tm.late : tm.now;
+          const e = enemyAt(r, truthAt);
+          const s = resultSpot({ band, label: LABELS[band], x: 900, y: 500, tx: e.x, ty: e.y, error: null }, r, tm, { rt, truthAt });
+          assert.ok(s && s.size >= 80 && onScreen(s.box), name);
+          if (s.size < 100) small++;
+          assertOffSmoke(s.box, r, name);
+          assertOffTruth(s.box, r, tm, truthAt, null, name);   // it can still be there when the smoke is gone
+          for (let t = rt; t < tm.watch; t += 0.02) assert.ok(!covers(s.box, enemyAt(r, t), 50), `${name} covers the running enemy`);
+          for (let t = rt; band === 'bait' && t <= r.decoy.end; t += 0.02) assert.ok(!covers(s.box, decoyAt(r, t), 50), `${name} covers the decoy`);
+          seen[band]++;
+        }
+      }
     }
   }
+  assert.deepEqual(seen, { early: 5400, bait: 1200, late: 5400 });
+  assert.ok(small < 120, `${small} of 12,000 words are under 100 px`);
+});
+
+test('HEADSHOT, HIT, CLOSE, MISS, the points and the streak never cover the truth, over 5,400 reads', () => {
+  const seen = { head: 0, hit: 0, close: 0, miss: 0 };
+  for (const [level, cfg] of Object.entries(LEVELS)) {
+    const tm = smokeTiming(cfg);
+    for (let i = 0; i < 200; i++) {
+      const rng = createRng(`words-${i}`);
+      for (const r of generateReads(`seed-${i}`, cfg)) {
+        const error = [[0, 29], [31, 59], [61, 119], [121, 700]][r.index % 4].map(Number);
+        const off = rng.range(...error), way = rng.range(0, 6.28), truthAt = rng.range(tm.now, tm.late);
+        const e = enemyAt(r, truthAt);
+        const shot = { x: e.x + Math.cos(way) * off, y: e.y + Math.sin(way) * off };
+        const band = bandFor(off);
+        const name = `${level} seed-${i} read ${r.index} ${LABELS[band]}`;
+        const s = resultSpot({ band, label: LABELS[band], ...shot, tx: e.x, ty: e.y, error: off, streak: 4 }, r, tm, { truthAt, points: true });
+        assert.ok(s && s.size === (band === 'head' ? 150 : 120) && s.points && s.streak, `${name}: always at full size`);
+        for (const [what, box] of [[LABELS[band], s.box], ['the streak', s.streak.box]]) {
+          assert.ok(onScreen(box), `${name}: ${what} is off the screen`);
+          assertOffTruth(box, r, tm, truthAt, shot, `${name}: ${what}`);
+        }
+        const a = s.box, b = s.streak.box;
+        assert.ok(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2, `${name}: the words cover each other`);
+        seen[band]++;
+      }
+    }
+  }
+  assert.ok(Object.values(seen).every((n) => n >= 1200), JSON.stringify(seen));
+});
+
+test('six-read runs place every word by the same rules, over 3,600 reads', () => {
+  let n = 0;
+  for (const [level, cfg] of Object.entries(LEVELS)) {
+    const tm = smokeTiming(cfg);
+    for (let i = 0; i < 200; i++) {
+      const reads = generateReads(`six-${i}`, cfg, 6);
+      assert.equal(reads.length, 6);
+      for (const r of reads) {
+        const name = `${level} six-${i} read ${r.index}`;
+        const shoot = calloutSpot(r, tm);
+        assert.ok(shoot, name);
+        assertOffSmoke(shoot, r, name);
+        const off = [0, 45, 90, 200][r.index % 4], truthAt = tm.now + 0.04, e = enemyAt(r, truthAt), band = bandFor(off);
+        const shot = { x: e.x + (e.x > 960 ? -off : off), y: e.y };
+        const s = resultSpot({ band, label: LABELS[band], ...shot, tx: e.x, ty: e.y, error: off, streak: 4 }, r, tm, { truthAt, points: true });
+        assert.ok(s && s.points && s.streak && onScreen(s.box) && onScreen(s.streak.box), name);
+        assertOffTruth(s.box, r, tm, truthAt, shot, name);
+        assertOffTruth(s.streak.box, r, tm, truthAt, shot, `${name}: the streak`);
+        const end = enemyAt(r, tm.late);
+        const words = [['late', tm.late], ['early', tm.spot + 0.1], ...(r.decoy ? [['bait', r.decoy.at + 0.05]] : [])];
+        for (const [b, rt] of words) {
+          const w = resultSpot({ band: b, label: LABELS[b], x: 900, y: 500, tx: end.x, ty: end.y, error: null }, r, tm, { rt, truthAt: tm.late });
+          assert.ok(w && onScreen(w.box), `${name} ${b}`);
+          assertOffSmoke(w.box, r, `${name} ${b}`);
+        }
+        n++;
+      }
+    }
+  }
+  assert.equal(n, 3600);
+});
+
+test('the words also fit in the ghost demo, above WATCH', () => {
+  const quick = smokeTiming({ beat: 0.55, window: 0.6 }, { spot: 0.3, run: 1, enter: 0.15, reveal: 2 });
+  const read = demoRead(quick), truthAt = quick.now + 0.04, e = enemyAt(read, truthAt);
+  assertOffSmoke(calloutSpot(read, quick, DEMO_AREA), read, 'demo');
+  const s = resultSpot({ band: 'head', label: 'HEADSHOT', x: e.x, y: e.y, tx: e.x, ty: e.y, error: 0 }, read, quick, { truthAt, area: DEMO_AREA });
+  assert.ok(onScreen(s.box, DEMO_AREA));
+  assertOffTruth(s.box, read, quick, truthAt, e, 'demo HEADSHOT');
+});
+
+test('title screen: no text or button stands on the window with the footage, or on another one', () => {
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  const px = (rule, prop) => {
+    const body = css.slice(css.indexOf(`\n${rule} {`)).split('}')[0];
+    const m = body.match(new RegExp(`[ ;{]${prop}: (\\d+)px`));
+    assert.ok(m, `${rule} ${prop}`);
+    return Number(m[1]);
+  };
+  const box = (rule, h) => ({ x0: px(rule, 'left'), y0: px(rule, 'top'), x1: px(rule, 'left') + px(rule, 'width'), y1: px(rule, 'top') + h });
+  const cta = box('.cta', Math.ceil(2 * 128 * 0.92 + 30)), grow = 0.015;  // it pulses by 3 %
+  const dx = (cta.x1 - cta.x0) * grow, dy = (cta.y1 - cta.y0) * grow;
+  const boxes = {
+    title: { x0: 0, x1: 1920, y0: 36, y1: 272 },
+    tagline: { x0: 0, x1: 1920, y0: px('.tagline', 'top'), y1: px('.tagline', 'top') + 90 },
+    window: { x0: VIEW.x - 4, x1: VIEW.x + VIEW.w + 4, y0: VIEW.y - 4, y1: VIEW.y + VIEW.h + 4 },
+    cta: { x0: cta.x0 - dx, x1: cta.x1 + dx, y0: cta.y0 - dy, y1: cta.y1 + dy },
+    levels: box('.levels', px('.levels button', 'height')),
+    protop: box('.protop', px('.protop', 'height')),
+    ticker: { x0: 0, x1: 1920, y0: px('.ticker', 'top'), y1: px('.ticker', 'top') + px('.ticker', 'height') },
+  };
+  const names = Object.keys(boxes);
+  for (const a of names) {
+    const p = boxes[a];
+    assert.ok(p.x0 >= 0 && p.x1 <= 1920 && p.y0 >= 0 && p.y1 <= 1080, `${a} is cut`);
+    for (const b of names.slice(names.indexOf(a) + 1)) {
+      const q = boxes[b];
+      assert.ok(p.x1 <= q.x0 || q.x1 <= p.x0 || p.y1 <= q.y0 || q.y1 <= p.y0, `${a} and ${b} overlap`);
+    }
+  }
+});
+
+test('result card: the title and the score are the two biggest things on the screen', () => {
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  const card = css.slice(css.indexOf('/* ---------- result card'), css.indexOf('/* ---------- second screen'));
+  const sizes = [...card.matchAll(/^([^{}\n]+) \{[^}]*?font-size: (\d+)px/gm)].map(([, rule, size]) => [rule, Number(size)]).sort((a, b) => b[1] - a[1]);
+  assert.deepEqual(sizes.slice(0, 2).map(([rule]) => rule).sort(), ['.c-score b', '.c-title']);
+  assert.ok(sizes[1][1] >= 1.25 * sizes[2][1], `${sizes[2]} is nearly as big`);
 });
 
 test('the place of the words does not give the decoy or the trick away', () => {
