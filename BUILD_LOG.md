@@ -1,5 +1,22 @@
 # Build log
 
+## v3.2 operator panel
+
+v3.2 operator panel built by Junie in WebStorm, directed by Mohammed Omair.
+
+### What changed
+
+- Added a mouse-first operator panel with keyboard and five-click corner access, pause/resume, sound and read-count settings, benchmark entry,
+  today-only clearing, CSV export, session statistics, and the existing recording, board and skin hooks.
+- Added six-read runs alongside the nine-read default, including generated reads, scoring thresholds, replay, and matching-length PRO benchmarks.
+- Completed scores are persisted immediately as anonymous rows and updated in place when initials are submitted. Corrupt score JSON is backed up;
+  quota failures retry after trimming the oldest entries, and failed writes are reported in the panel.
+
+### Verification
+
+- `node --test`: 95 tests passed, including the 500-session soak test.
+- `node build.mjs`: built the offline `dist\last-seen.html` (239.7 KB, 29 modules).
+
 ## v3.1 polish: 22 Dec 2026
 
 v3.1 changes made with Claude Code (Claude Opus 5.6) in a terminal outside WebStorm (started from the Claude desktop app), from task file

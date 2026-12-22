@@ -12,14 +12,14 @@ const TEASER = (reads) => [reads[1], reads[3], reads.find((r) => r.decoy)];
 
 export class Session {
   // demos: show the ghost demo first. short: the trimmed version the attract screen loops.
-  constructor({ seed, level = 'normal', demos = false, short = false }) {
+  constructor({ seed, level = 'normal', demos = false, short = false, readCount = 9 }) {
     this.seed = String(seed);
     this.level = levelId(level);
     this.demos = demos;
     this.short = short;
     this.events = new Emitter();
     this.emit = (type, payload) => this.events.emit(type, payload);
-    this.drill = new SmokeDrill({ seed: this.seed, emit: this.emit, cfg: LEVELS[this.level], pick: short ? TEASER : null });
+    this.drill = new SmokeDrill({ seed: this.seed, emit: this.emit, cfg: LEVELS[this.level], pick: short ? TEASER : null, readCount });
     this.demo = null;
     this.phase = 'idle';
     this.phaseT = 0;

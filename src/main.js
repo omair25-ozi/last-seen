@@ -63,9 +63,10 @@ function boot(win, doc) {
   const canvas = doc.getElementById('view');
   const audio = createAudio();
   const app = new App({ seed, eventName: eventName(search, DEFAULT_EVENT), storage, sync: soak ? null : sync, audio: soak ? null : audio });
+  audio.setSoundMuted(!app.operatorSettings.get().soundOn);
   const renderer = new Renderer({ canvas, ctx: canvas.getContext('2d', { alpha: false }), makeCanvas: () => doc.createElement('canvas') });
   renderer.reduced = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const ui = createUI({ doc, win, app, audio, reduced: renderer.reduced, onBoard: (w) => sync.linkBoard(w) });
+  const ui = createUI({ doc, win, app, audio, storage, reduced: renderer.reduced, onBoard: (w) => sync.linkBoard(w), setSkin, getSkin: skinName });
   app.events.on('session', ({ session }) => renderer.attach(session));
   const detachInput = soak ? () => {} : attachInput({ win, doc, canvas, renderer, app, audio, ui });
   const recorder = createRecorder({ win, doc, renderer, audioTrack: () => audio.recordTrack(), onChange: showDot });
@@ -79,7 +80,7 @@ function boot(win, doc) {
     if (!SKIN_NAMES.includes(name)) return false;
     if (name === skinName()) return true;
     useSkin(name);
-    try { storage.setItem(SKIN_KEY, name); } catch { /* full: still works in this window */ }
+    try { storage.setItem(SKIN_KEY, name); } catch (error) { app.reportStorageError({ key: SKIN_KEY, error }); }
     showSkin();
     sync.post('skin', name);
     return true;
@@ -108,8 +109,8 @@ function boot(win, doc) {
 
   function step(dt) {
     app.tick(dt);
-    renderer.draw(app, dt);
-    ui.frame(dt);
+    renderer.draw(app, app.paused ? 0 : dt);
+    ui.frame(app.paused ? 0 : dt);
     audio.update();
   }
   let last = performance.now();

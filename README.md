@@ -3,11 +3,11 @@
 **The enemy ran into the smoke. Where are they NOW?**
 
 LAST SEEN is a mouse-only shooter for an esports booth, with one rule. You watch an enemy run. Smoke swallows it. 3, 2, 1:
-shoot where the enemy is **now**. After nine reads the card shows the truth: where every enemy really went, where you shot, how
+shoot where the enemy is **now**. After six or nine reads the card shows the truth: where every enemy really went, where you shot, how
 far off you were and how close to the beat. Three initials put you on the live leaderboard on a second screen, and the game
 resets itself for the next fan.
 
-Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Version 3.
+Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Version 3.2.
 
 > Fan-made booth game. Not affiliated with or endorsed by Cloud9 or JetBrains.
 > All art and sound is original and made in code. No third-party game names, maps, characters or assets are used.
@@ -28,7 +28,7 @@ it is YOUR TURN. Any click skips the demo, and PLAY AGAIN leaves it out. A first
 - One shot per read: HEADSHOT (under 30 px off), HIT (60), CLOSE (120), MISS. Before NOW is TOO EARLY, after the window TOO LATE.
   A click up to 0.15 s before NOW still counts.
 - A read is worth up to 1000 points: 850 for the place, 150 for the beat. Three good reads in a row start a streak: x1.1, rising to
-  x1.5 at most. A perfect run on NORMAL is 11,500.
+  x1.5 at most. A perfect nine-read run on NORMAL is 11,500.
 
 **Difficulty**
 
@@ -44,7 +44,7 @@ Each level has its own leaderboard, and the card carries a level badge.
 
 **The card**
 
-- The **truth replay**, three seconds long: the first eight reads land one after another as faint dots where the enemy was, then your
+- The **truth replay**, three seconds long: all but the last read land one after another as faint dots where the enemy was, then your
   last read in full, with its hidden path and your shot. A click skips it.
 - **TIMING**: average time off the beat over all shots, for example "38 ms early". **READ**: average distance from the enemy over the
   shots that were on time, for example "SHARP 41 px". **SCORE**, and BAITED if it happened.
@@ -52,15 +52,15 @@ Each level has its own leaderboard, and the card carries a level badge.
 
 | Title | Rule |
 |---|---|
-| TRIGGER HAPPY | 3 or more shots before NOW |
-| COLD FEET | 3 or more reads without a shot |
-| SMOKE READER | 45 px or less off on average, at least 7 shots on time |
-| METRONOME | 65 ms or less from the beat on average, at least 7 shots on time |
+| TRIGGER HAPPY | At least a third of shots before NOW (3 of 9, or 2 of 6) |
+| COLD FEET | At least a third of reads without a shot (3 of 9, or 2 of 6) |
+| SMOKE READER | 45 px or less off on average, at least 7 of 9 or 5 of 6 shots on time |
+| METRONOME | 65 ms or less from the beat on average, at least 7 of 9 or 5 of 6 shots on time |
 | LATE BLOOMER | a weak wave 1 and a better wave 3 |
 | PATIENT | every shot of wave 3 on time, no decoy taken |
 | GHOST CHASER | everybody else: shows the closest read |
 
-- One line shows what the **PRO BOT** scored: a simulated player that really plays the same nine reads. It is not a real pro.
+- One line shows what the **PRO BOT** scored: a simulated player that really plays the same number of reads. It is not a real pro.
 
 ---
 
@@ -89,8 +89,17 @@ takes first place on any level, a **NEW #1** banner crosses the screen.
 - a run with no click and no mouse movement for 18 seconds is dropped and nothing is saved,
 - the TODAY board starts fresh at midnight by itself.
 
-**Operator panel:** built as a separate task and not in this version. The functions it calls are ready in
-`src/operator-hooks.js`, and each has a keyboard shortcut:
+## Operator panel
+
+Open with **Ctrl+Shift+O** or click the bottom-left corner five times within three seconds; close with
+**Esc** or the large **CLOSE** button. The game freezes while it is open. The panel can set a real PRO benchmark (three-letter name,
+TIMING, READ and SCORE) or use a clearly labelled **SAMPLE PRO (placeholder)**; select six or nine reads per run; turn sound on/off;
+switch CLASSIC / DEBUG MODE; record a clip; open the board window; export a CSV; and clear today's scores with a second confirmation
+click. Clearing today keeps all-time entries. The CSV contains `initials, score, timing ms, read px, baited, title, level, date-time`;
+it excludes personal data. Sessions, average session length, abandonments and local storage use are shown in the panel. Settings
+are saved under `lastseen.` and survive reloads.
+
+The keyboard shortcuts for the existing booth actions are:
 
 | Keys | What it does |
 |---|---|
@@ -153,12 +162,12 @@ npm run package                 # release/web/index.html and release/last-seen-w
 | `src/results.js`, `src/replay.js` | TIMING, READ and the titles; the truth replay |
 | `src/bots.js` | Simulated players: calibrate the scoring, play the attract footage and the PRO BOT line |
 | `src/app.js` | Booth state machine: attract, play, card, initials, idle and walk-away resets |
-| `src/leaderboard.js` | Local leaderboard, day stats, bad-word filter, storage caps, optional pro benchmark |
+| `src/leaderboard.js`, `src/operator.js` | Local leaderboard, operator settings and stats, benchmark, crash recovery, CSV export and panel |
 | `src/sync.js`, `src/board.js` | Messages between windows; the second screen |
 | `src/render.js`, `src/art.js`, `src/cardfx.js` | Scenes and effects; the painted art; confetti on the card |
 | `src/callout.js` | Finds the place for 3-2-1 and SHOOT NOW! where they do not cover the smoke |
 | `src/audio.js`, `src/music.js` | WebAudio sounds and mixer; the music loop |
-| `src/operator-hooks.js` | What booth staff can trigger, and the keyboard shortcuts |
+| `src/operator-hooks.js` | Recorder, board and skin hooks used by the panel and keyboard shortcuts |
 | `src/recorder.js` | Clip recorder |
 | `src/skin.js` | DEBUG MODE colours and names |
 | `src/autobot.js`, `src/soakview.js` | The bot that plays N sessions; its measurements and live chart |

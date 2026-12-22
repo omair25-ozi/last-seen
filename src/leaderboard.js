@@ -8,6 +8,7 @@ export const STATS_KEY = `${STORAGE_PREFIX}stats`;
 export const BENCHMARK_KEY = `${STORAGE_PREFIX}benchmark`;
 export const LIVE_KEY = `${STORAGE_PREFIX}live`;
 export const REV_KEY = `${STORAGE_PREFIX}rev`;
+export const SAMPLE_BENCHMARK_LABEL = 'SAMPLE PRO (placeholder)';
 
 export const MAX_SCORES = 300;
 export const MAX_RANKS = 1000;
@@ -66,24 +67,70 @@ export function pruneEntries(entries) {
   return sorted.filter((e) => keep.has(e));
 }
 
-export function readJSON(storage, key, fallback) {
+export function readJSON(storage, key, fallback, onStorageError = null) {
+  let raw;
   try {
-    const raw = storage.getItem(key);
+    raw = storage.getItem(key);
     if (!raw) return fallback;
+  } catch {
+    return fallback;
+  }
+  try {
     const v = JSON.parse(raw);
     return v ?? fallback;
   } catch {
+    const time = Date.now();
+    for (let n = 0; n < 100; n++) {
+      const backup = `${STORAGE_PREFIX}corrupt-${time}${n ? `-${n}` : ''}`;
+      try { if (storage.getItem(backup) !== null) continue; } catch { /* try writing a backup anyway */ }
+      try {
+        storage.setItem(backup, raw);
+        storage.removeItem(key);
+      } catch (error) {
+        reportWriteError(onStorageError, backup, error);
+      }
+      break;
+    }
     return fallback;
   }
 }
 
-function writeJSON(storage, key, value) {
+function reportWriteError(onStorageError, key, error) {
+  if (onStorageError) onStorageError({ key, error });
+}
+
+function writeJSON(storage, key, value, onStorageError = null) {
   try {
     storage.setItem(key, JSON.stringify(value));
-    storage.setItem(REV_KEY, String(Date.now()) + ':' + Math.random().toString(36).slice(2, 7));
+    try { storage.setItem(REV_KEY, String(Date.now()) + ':' + Math.random().toString(36).slice(2, 7)); } catch { /* revision is only a sync hint */ }
     return true;
-  } catch {
+  } catch (error) {
+    reportWriteError(onStorageError, key, error);
     return false;
+  }
+}
+
+function quotaError(error) {
+  return error && (error.name === 'QuotaExceededError' || error.name === 'NS_ERROR_DOM_QUOTA_REACHED' || error.code === 22 || error.code === 1014);
+}
+
+function saveScores(storage, entries, onStorageError) {
+  const kept = entries.slice();
+  while (true) {
+    try {
+      storage.setItem(SCORES_KEY, JSON.stringify(kept));
+      try { storage.setItem(REV_KEY, String(Date.now()) + ':' + Math.random().toString(36).slice(2, 7)); } catch { /* revision is only a sync hint */ }
+      return { ok: true, entries: kept };
+    } catch (error) {
+      if (quotaError(error) && kept.length) {
+        let oldest = 0;
+        for (let i = 1; i < kept.length; i++) if (kept[i].t < kept[oldest].t) oldest = i;
+        kept.splice(oldest, 1);
+        continue;
+      }
+      reportWriteError(onStorageError, SCORES_KEY, error);
+      return { ok: false, entries };
+    }
   }
 }
 
@@ -96,6 +143,7 @@ export function createMemoryStorage() {
     clear: () => data.clear(),
     get size() { return data.size; },
     bytes() { let n = 0; for (const [k, v] of data) n += k.length + v.length; return n; },
+    keys() { return [...data.keys()]; },
   };
 }
 
@@ -103,7 +151,7 @@ export function createMemoryStorage() {
 // b times baited, seed = the day, t time. m and d are null for a player without a shot or without a shot on time.
 const validEntry = (e) => e && typeof e.i === 'string' && Number.isFinite(e.s) && Number.isFinite(e.t);
 
-export function createLeaderboard(storage) {
+export function createLeaderboard(storage, { onStorageError = null } = {}) {
   let cacheRaw = null;
   let cache = [];
   function load() {
@@ -111,9 +159,19 @@ export function createLeaderboard(storage) {
     try { raw = storage.getItem(SCORES_KEY); } catch { raw = null; }
     if (raw === cacheRaw) return cache;
     cacheRaw = raw;
-    const v = readJSON(storage, SCORES_KEY, []);
+    const v = readJSON(storage, SCORES_KEY, [], onStorageError);
     cache = Array.isArray(v) ? v.filter(validEntry) : [];
     return cache;
+  }
+  function persist(entries) {
+    let before = null;
+    try { before = storage.getItem(SCORES_KEY); } catch { /* keep the in-memory rows */ }
+    const saved = saveScores(storage, entries, onStorageError);
+    cache = saved.entries;
+    if (saved.ok) {
+      try { cacheRaw = storage.getItem(SCORES_KEY); } catch { cacheRaw = null; }
+    } else cacheRaw = before;
+    return saved.ok;
   }
   return {
     all: () => load().slice(),
@@ -121,17 +179,28 @@ export function createLeaderboard(storage) {
     latest(seed) {
       return load().reduce((a, e) => (e.seed === seed && (!a || e.t >= a.t) ? e : a), null);
     },
-    add({ initials, score, title, timingMs = null, readPx = null, baited = 0, seed, level = 'normal', t = Date.now() }) {
-      if (!isAllowedInitials(initials)) return null;
+    add({ initials, anonymous = false, score, title, timingMs = null, readPx = null, baited = 0, seed, level = 'normal', t = Date.now() }) {
+      if (!anonymous && !isAllowedInitials(initials)) return null;
       const entry = {
-        l: levelId(level), i: initials, s: Math.max(0, Math.round(score)), r: title, m: timingMs, d: readPx, b: baited,
+        l: levelId(level), i: anonymous ? '---' : initials, anonymous: !!anonymous, s: Math.max(0, Math.round(score)), r: title, m: timingMs, d: readPx, b: baited,
         seed: String(seed), t, id: `${t}-${Math.random().toString(36).slice(2, 8)}`,
       };
-      writeJSON(storage, SCORES_KEY, pruneEntries([...load(), entry]));
+      persist(pruneEntries([...load(), entry]));
       return entry;
     },
+    updateInitials(id, initials) {
+      if (!isAllowedInitials(initials)) return null;
+      const entries = load().map((entry) => entry.id === id ? { ...entry, i: initials, anonymous: false } : entry);
+      const updated = entries.find((entry) => entry.id === id);
+      if (!updated) return null;
+      persist(entries);
+      return updated;
+    },
+    clearToday(seed) {
+      return persist(load().filter((entry) => entry.seed !== String(seed)));
+    },
     clear() {
-      writeJSON(storage, SCORES_KEY, []);
+      return persist([]);
     },
   };
 }
@@ -153,9 +222,9 @@ function fixDay(d) {
   return out;
 }
 
-export function createDayStats(storage) {
+export function createDayStats(storage, { onStorageError = null } = {}) {
   function load() {
-    const v = readJSON(storage, STATS_KEY, null);
+    const v = readJSON(storage, STATS_KEY, null, onStorageError);
     return v && typeof v === 'object' && v.days && typeof v.days === 'object' ? v : { days: {} };
   }
   function change(day, t, fn) {
@@ -166,7 +235,7 @@ export function createDayStats(storage) {
     data.days[day] = d;
     const keys = Object.keys(data.days).sort((a, b) => data.days[b].updated - data.days[a].updated);
     for (const k of keys.slice(MAX_SEEDS)) delete data.days[k];
-    writeJSON(storage, STATS_KEY, data);
+    writeJSON(storage, STATS_KEY, data, onStorageError);
     return out;
   }
   return {
@@ -196,8 +265,12 @@ export function createDayStats(storage) {
 
 // A real pro's result, once booth staff have stored one: { label, timingMs, readPx, score }. Without it (null) the
 // card shows the PRO BOT, which plays the same reads.
-export function readBenchmark(storage) {
-  const v = readJSON(storage, BENCHMARK_KEY, null);
-  const ok = v && typeof v.label === 'string' && Number.isInteger(v.score) && v.score >= 0 && [v.timingMs, v.readPx].every((n) => n === null || Number.isInteger(n));
-  return ok ? { label: v.label.slice(0, 24), score: v.score, timingMs: v.timingMs, readPx: v.readPx } : null;
+export function readBenchmark(storage, onStorageError = null) {
+  const v = readJSON(storage, BENCHMARK_KEY, null, onStorageError);
+  const source = v && v.source === 'sample' ? 'sample' : 'real';
+  const name = String(v && (v.name || v.label) || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+  const ok = v && Number.isInteger(v.score) && v.score >= 0 && [v.timingMs, v.readPx].every((n) => n === null || Number.isInteger(n));
+  if (!ok || (source === 'real' && name.length !== 3)) return null;
+  const readsPerRun = v.readsPerRun === 6 ? 6 : 9;
+  return { source, name, label: source === 'sample' ? SAMPLE_BENCHMARK_LABEL : name, score: v.score, timingMs: v.timingMs, readPx: v.readPx, readsPerRun };
 }

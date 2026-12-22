@@ -1,7 +1,7 @@
 // Canvas renderer. Reads game state, never changes it. Everything is drawn in stage pixels (1920 x 1080)
 // through one transform. The art itself lives in art.js; this file does scenes, effects and the HUD.
 import { W, H, TOP_BAR, INTRO_TIME, HERO_TIME, TURN_TIME, WAVE_TIME, OUTRO_TIME, WIPE_TIME } from './config.js';
-import { enemyAt, decoyAt, hiddenPath, smokeDepth, PER_WAVE, READS, LABELS } from './smoke.js';
+import { enemyAt, decoyAt, hiddenPath, smokeDepth, READS, LABELS } from './smoke.js';
 import { createRng } from './rng.js';
 import { calloutSpot, PLAY_AREA, DEMO_AREA, TITLE_AREA } from './callout.js';
 import {
@@ -783,9 +783,12 @@ export class Renderer {
     if (Math.abs(s.points - this.shownPoints) < 1) this.shownPoints = s.points;
     this._type(Math.round(this.shownPoints).toLocaleString('en-US'), W - 48, 45, 68, AMBER, 1, 'right');
     if (d.streak >= 3) this._type(`x${d.streak} STREAK`, W - 330, 45, 46, ORANGE, 1, 'right');
-    for (let i = 0; i < READS; i++) {     // nine reads in three groups; finished ones take the colour of their result
+    const readCount = d.reads.length;
+    const perWave = d.readsPerWave;
+    const start = readCount === READS ? W / 2 - 262 : W / 2 - (readCount * 54 + 2 * 26) / 2;
+    for (let i = 0; i < readCount; i++) { // reads in three groups; finished ones take the colour of their result
       const rec = d.records[i];
-      const x = W / 2 - 262 + i * 54 + Math.floor(i / PER_WAVE) * 26;
+      const x = start + i * 54 + Math.floor(i / perWave) * 26;
       ctx.fillStyle = rec ? BAND_COLOR[rec.band] : playing && i === d.index ? SKY : 'rgba(155,228,255,0.18)';
       ctx.beginPath();
       ctx.moveTo(x + 9, 32); ctx.lineTo(x + 50, 32); ctx.lineTo(x + 41, 56); ctx.lineTo(x, 56);

@@ -7,6 +7,7 @@ import { dailySeed } from './rng.js';
 import { createLeaderboard, createDayStats, readBenchmark, sanitizeInitials, isAllowedInitials, LIVE_KEY } from './leaderboard.js';
 import { levelId } from './levels.js';
 import { RESULTS_IDLE, ABANDON_IDLE, REPLAY_START, REPLAY_TIME, CARD_SCORE, CARD_DONE, DEFAULT_EVENT } from './config.js';
+import { createOperatorSettings, createOperatorStats } from './operator.js';
 
 const NULL_AUDIO = { sfx() {}, ensure() {}, scene() {} };
 const DEMO_SEEDS = 6;
@@ -26,8 +27,16 @@ export class App {
     this.audio = audio || NULL_AUDIO;
     this.now = now;
     this.events = new Emitter();
-    this.leaderboard = createLeaderboard(storage);
-    this.stats = createDayStats(storage);
+    this.storageError = '';
+    const onStorageError = ({ key }) => {
+      this.storageError = `Could not save ${key}; storage may be full or unavailable.`;
+      this.events.emit('storage-error', { key });
+    };
+    this.reportStorageError = onStorageError;
+    this.leaderboard = createLeaderboard(storage, { onStorageError });
+    this.stats = createDayStats(storage, { onStorageError });
+    this.operatorSettings = createOperatorSettings(storage, onStorageError);
+    this.operatorStats = createOperatorStats(storage, onStorageError);
     this.mode = 'attract';
     this.session = null;
     this.demo = null;
@@ -42,6 +51,9 @@ export class App {
     this.report = null;
     this.level = 'normal';              // level of the current or last run
     this.day = this._today();
+    this.paused = false;
+    this.sessionStarted = false;
+    this.sessionElapsed = 0;
   }
 
   _today() { return this.fixedSeed || dailySeed(new Date(this.now())); }
@@ -63,7 +75,7 @@ export class App {
 
   // From the title screen: any level, with the ghost demo. again (PLAY AGAIN): same level, no demo.
   startGame({ level = 'normal', again = false } = {}) {
-    if (this.mode === 'play') return false;
+    if (this.paused || this.mode === 'play') return false;
     this._dropDemo();
     this._dropSession();
     this.day = this._today();
@@ -72,8 +84,11 @@ export class App {
     this.tab = 'day';
     if (!again) this.level = levelId(level);
     this.starts++;
+    this.sessionElapsed = 0;
+    this.operatorStats.start(this.day);
+    this.sessionStarted = true;
     const seed = this.fixedSeed || `${this.day}#${this.stats.get(this.day).players}.${this.starts}`;
-    this.session = new Session({ seed, level: this.level, demos: !again });
+    this.session = new Session({ seed, level: this.level, demos: !again, readCount: this.operatorSettings.get().readsPerRun });
     this._wire(this.session);
     this.events.emit('session', { session: this.session });
     this._setMode('play');
@@ -83,6 +98,7 @@ export class App {
   }
 
   toAttract() {
+    if (this.mode === 'play') this._finishSession(true);
     this._dropSession();
     this.day = this._today();           // a booth left on overnight rolls over to the new day by itself
     this.entry = freshEntry();
@@ -96,6 +112,12 @@ export class App {
   _dropSession() {
     if (this.session) this.session.dispose();
     this.session = null;
+  }
+
+  _finishSession(abandoned) {
+    if (!this.sessionStarted) return;
+    this.operatorStats.finish(this.day, this.sessionElapsed, abandoned);
+    this.sessionStarted = false;
   }
 
   _dropDemo() {
@@ -154,26 +176,38 @@ export class App {
 
   _onOver(report) {
     const t = this.now();
+    this._finishSession(false);
     this.stats.addPlayer(this.day, report.readPx, t);
+    const configured = readBenchmark(this.storage, this.reportStorageError);
+    const benchmark = configured && configured.readsPerRun === report.reads.length
+      ? { label: configured.label, score: configured.score, timingMs: configured.timingMs, readPx: configured.readPx }
+      : proBotRun(report.seed, report.level, report.reads.length);
     this.report = {
       ...report, date: dailySeed(new Date(t)), event: this.eventName,
-      benchmark: readBenchmark(this.storage) || proBotRun(report.seed, report.level),
+      benchmark,
     };
+    this.entry.saved = this.leaderboard.add({
+      anonymous: true, score: report.score, title: report.title, timingMs: report.timingMs,
+      readPx: report.readPx, baited: report.baited, seed: this.day, level: report.level, t,
+    });
     this.cardT = 0;
     this.cardStep = 0;
     this._post('over', { seed: this.day });
+    this._post('score', { seed: this.day });
     this._setMode('card');
     this.events.emit('card', { report: this.report });
   }
 
   // ---------- per frame ----------
   tick(dt) {
+    if (this.paused) return;
     if (this.mode === 'attract') {
       if (!this.demo) return;
       this.demo.update(dt);
       this.demoBot.act();
       if (!this.demo.active) this._newDemo();
     } else if (this.mode === 'play') {
+      this.sessionElapsed += Math.max(0, dt);
       const s = this.session;
       s.update(dt);
       if (this.mode === 'play' && s.phase === 'drill') {
@@ -209,13 +243,14 @@ export class App {
   get cardReady() { return this.mode === 'card' && this.cardT >= CARD_DONE; }
 
   // ---------- input ----------
-  activity() { this.idleT = 0; }
+  activity() { if (!this.paused) this.idleT = 0; }
 
   // A moving mouse means somebody is there. On the card only clicks and keys count: a bumped table must not hold it open.
-  moved() { if (this.mode === 'play') this.idleT = 0; }
+  moved() { if (!this.paused && this.mode === 'play') this.idleT = 0; }
 
   // Any left click on the stage. The click that starts a run is consumed here, so it is never a shot.
   pointer(x, y) {
+    if (this.paused) return null;
     this.activity();
     if (this.mode === 'attract') { this.startGame(); return null; }
     if (this.mode === 'play') return this.session.click(x, y);
@@ -225,7 +260,7 @@ export class App {
 
   _entryOpen() {
     this.activity();
-    return this.cardReady && !this.entry.closed;
+    return !this.paused && this.cardReady && !this.entry.closed;
   }
 
   typeLetter(ch) {
@@ -256,7 +291,7 @@ export class App {
     } else {
       const r = this.report;
       const t = this.now();
-      e.saved = this.leaderboard.add({ initials: s, score: r.score, title: r.title, timingMs: r.timingMs, readPx: r.readPx, baited: r.baited, seed: this.day, level: r.level, t });
+      e.saved = e.saved ? this.leaderboard.updateInitials(e.saved.id, s) : null;
       e.rank = this.stats.addSaved(this.day, r.level, r.score, t);
       e.closed = true;
       e.error = '';
@@ -275,7 +310,24 @@ export class App {
     this.events.emit('entry', this.entry);
   }
 
+  setPaused(paused) {
+    const value = !!paused;
+    if (value === this.paused) return;
+    this.paused = value;
+    this.events.emit('paused', { paused: value });
+  }
+
+  clearTodayBoard() {
+    const cleared = this.leaderboard.clearToday(this.day);
+    if (cleared) {
+      this._post('score', { seed: this.day });
+      this.events.emit('leaderboard', { seed: this.day });
+    }
+    return cleared;
+  }
+
   setTab(tab) {
+    if (this.paused) return;
     this.activity();
     this.tab = tab === 'all' ? 'all' : 'day';
     this.events.emit('tab', { tab: this.tab });
@@ -297,6 +349,7 @@ export class App {
   }
 
   dispose() {
+    if (this.mode === 'play') this._finishSession(true);
     this._dropSession();
     this._dropDemo();
     this.events.clear();

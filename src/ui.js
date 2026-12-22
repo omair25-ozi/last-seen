@@ -6,6 +6,7 @@ import { num, timingText, readText } from './results.js';
 import { Replay } from './replay.js';
 import { LEVELS } from './levels.js';
 import { CardFx } from './cardfx.js';
+import { createOperatorPanel } from './operator.js';
 
 const COUNT_UP = 0.75;                  // seconds the score counts up before it lands
 const CONFETTI_PERCENT = 60;            // of the best possible score
@@ -37,7 +38,7 @@ export function miniRows(entries, n = 3) {
   }).join('');
 }
 
-export function createUI({ doc, win, app, audio, reduced = false, onBoard = () => {} }) {
+export function createUI({ doc, win, app, audio, storage, reduced = false, onBoard = () => {}, setSkin = () => {}, getSkin = skinName }) {
   const $ = (id) => doc.getElementById(id);
   const el = {
     attract: $('attract'), ticker: $('ticker'), card: $('card'), report: $('report'),
@@ -89,7 +90,7 @@ export function createUI({ doc, win, app, audio, reduced = false, onBoard = () =
       <div class="c-stats c-late">
         ${tile('', 'TIMING', timingText(r.timingMs))}${tile('', 'READ', readText(r.readPx))}${tile('c-score', 'SCORE', '0')}${r.baited ? tile('c-bait', 'BAITED', r.baited) : ''}
       </div>
-      <div class="c-foot"><span class="c-pro c-late">${esc(pro.label)}${pro.label === 'PRO BOT' ? ' ON THE SAME READS' : ''}: ${num(pro.score)}</span><span class="c-rank"></span></div>`;
+      <div class="c-foot"><span class="c-pro c-late">${esc(pro.label)}${pro.label === 'PRO BOT' ? ' ON THE SAME READS' : ''}: ${timingText(pro.timingMs)} · ${readText(pro.readPx)} · ${num(pro.score)}</span><span class="c-rank"></span></div>`;
     const q = (s) => el.report.querySelector(s);
     q('.c-pic').appendChild(picture);
     replay.load(r.reads);
@@ -154,6 +155,14 @@ export function createUI({ doc, win, app, audio, reduced = false, onBoard = () =
     return boardWin;
   }
 
+  const operator = createOperatorPanel({
+    doc, win, app, storage, audio, setSkin, getSkin, openBoard,
+  });
+  const offLeaderboard = app.events.on('leaderboard', () => {
+    if (app.mode === 'attract') onMode({ mode: 'attract' });
+    else if (app.mode === 'card' && app.entry.closed) renderTabs();
+  });
+
   function onClick(ev) {
     const b = ev.target.closest ? ev.target.closest('[data-action]') : null;
     if (!b) return;
@@ -176,6 +185,7 @@ export function createUI({ doc, win, app, audio, reduced = false, onBoard = () =
 
   // ---------- per frame ----------
   function frame(dt = 0) {
+    operator.frame();
     if (app.mode !== 'card' || !live) return;
     fx.frame(dt);
     const t = app.cardT;
@@ -202,7 +212,7 @@ export function createUI({ doc, win, app, audio, reduced = false, onBoard = () =
   }
 
   return {
-    frame, toggleFullscreen, openBoard, fx,
+    frame, toggleFullscreen, openBoard, toggleOperator: operator.toggle, closeOperator: operator.close, cornerClick: operator.cornerClick, fx,
     refreshSkin() {
       el.tagline.textContent = `${skinName() === 'debug' ? 'DEBUG MODE. ' : ''}WHERE ARE THEY NOW?`;
       if (!live) return;
@@ -212,6 +222,8 @@ export function createUI({ doc, win, app, audio, reduced = false, onBoard = () =
     detach() {
       doc.removeEventListener('click', onClick);
       for (const off of offs) off();
+      offLeaderboard();
+      operator.detach();
     },
   };
 }

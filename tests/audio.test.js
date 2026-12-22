@@ -54,6 +54,20 @@ test('muting the music leaves the effects on', () => {
   assert.ok(a.voiceCount() > before, 'music is back');
 });
 
+test('the persistent sound setting mutes both effects and music', () => {
+  const ctx = fakeContext();
+  const a = createAudio({ context: ctx });
+  a.ensure();
+  a.setSoundMuted(true);
+  assert.equal(a.soundMuted, true);
+  a.update();
+  a.sfx('shot');
+  assert.equal(a.voiceCount(), 0);
+  a.setSoundMuted(false);
+  a.sfx('shot');
+  assert.ok(a.voiceCount() > 0);
+});
+
 test('warm() builds everything once and stays silent; ensure() starts it', () => {
   const real = globalThis.AudioContext;
   let made = 0, resumed = 0;

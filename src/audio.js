@@ -19,6 +19,7 @@ export function createAudio({ context = null } = {}) {
   let tap = null;                        // a copy of the sound for the clip recorder
   let noiseBuf = null;
   let muted = false;
+  let soundMuted = false;
   let sceneName = 'attract';
   let step = 0;
   let nextStep = 0;
@@ -304,14 +305,14 @@ export function createAudio({ context = null } = {}) {
   const QUIET = new Set(['key', 'hiss', 'step', 'mark']); // these do not push the music down
 
   function setMusicLevel() {
-    if (bus) bus.music.gain.setTargetAtTime(muted ? 0 : MUSIC[sceneName], ctx.currentTime, 0.15);
+    if (bus) bus.music.gain.setTargetAtTime(muted || soundMuted ? 0 : MUSIC[sceneName], ctx.currentTime, 0.15);
   }
 
   return {
     warm,
     ensure,
     sfx(name, opts) {
-      if (!SFX[name] || !ctx || (ctx.state !== 'running' && !context)) return;
+      if (soundMuted || !SFX[name] || !ctx || (ctx.state !== 'running' && !context)) return;
       try {
         SFX[name](opts);
         if (!QUIET.has(name)) {
@@ -329,7 +330,7 @@ export function createAudio({ context = null } = {}) {
     },
     // Call once per frame: schedules the next notes a little ahead of the audio clock.
     update() {
-      if (!ctx || muted || (ctx.state !== 'running' && !context)) return;
+      if (!ctx || muted || soundMuted || (ctx.state !== 'running' && !context)) return;
       const now = ctx.currentTime;
       if (nextStep < now) nextStep = now + 0.05; // first note, or the tab was asleep
       while (nextStep < now + LOOKAHEAD) {
@@ -343,6 +344,11 @@ export function createAudio({ context = null } = {}) {
       setMusicLevel();
     },
     get musicMuted() { return muted; },
+    setSoundMuted(m) {
+      soundMuted = !!m;
+      setMusicLevel();
+    },
+    get soundMuted() { return soundMuted; },
     // Calls fn once sound is really playing: now, or after the first click or key press.
     whenRunning(fn) {
       if (!ensure() || ctx.state === 'running') { fn(); return; }

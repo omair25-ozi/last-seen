@@ -85,19 +85,22 @@ test('a moving mouse does not keep the result card open', () => {
   assert.equal(app.mode, 'attract');
 });
 
-test('skip saves no score; the card resets by itself after 20 s; PLAY AGAIN starts clean', () => {
+test('skipping leaves an anonymous score; the card resets after 20 s and PLAY AGAIN starts clean', () => {
   const { app, storage } = makeApp();
   app.startGame();
   playThrough(app, BOTS.realFirstTimer, 'x');
   tickFor(app, CARD_DONE + 0.1);
   app.skipInitials();
   assert.equal(app.entry.closed, true);
-  assert.equal(storage.getItem(SCORES_KEY), null);
+  const anonymous = JSON.parse(storage.getItem(SCORES_KEY));
+  assert.equal(anonymous.length, 1);
+  assert.equal(anonymous[0].i, '---');
   assert.equal(app.startGame({ again: true }), true);
   assert.deepEqual([app.session.points, app.entry.letters, app.entry.closed, app.report], [0, '', false, null]);
   playThrough(app, BOTS.realFirstTimer, 'y');
   tickFor(app, 20.1);
   assert.equal(app.mode, 'attract');
+  assert.equal(JSON.parse(storage.getItem(SCORES_KEY)).length, 2);
 });
 
 test('a click skips the truth replay, but not in the first second (leftover shots)', () => {

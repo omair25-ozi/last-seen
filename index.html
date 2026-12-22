@@ -78,6 +78,62 @@
       </aside>
       <div id="b-banner" class="b-banner" hidden></div>
     </main>
+
+    <section id="operator" class="operator" aria-label="Booth operator panel" tabindex="-1" hidden>
+      <div class="operator-panel">
+        <header class="operator-head">
+          <div><h2>BOOTH OPERATOR</h2><p>STAFF CONTROLS · GAME PAUSED</p></div>
+          <button type="button" class="operator-close" data-op="close">CLOSE</button>
+        </header>
+        <div class="operator-grid">
+          <section class="operator-block benchmark-block">
+            <h3>PRO BENCHMARK</h3>
+            <div class="benchmark-fields">
+              <label>TYPE
+                <select id="op-benchmark-source">
+                  <option value="sample">SAMPLE PRO (placeholder)</option>
+                  <option value="real">REAL PRO</option>
+                </select>
+              </label>
+              <label>NAME
+                <input id="op-benchmark-name" maxlength="3" value="PRO" autocomplete="off">
+              </label>
+              <label>TIMING (MS)
+                <input id="op-benchmark-timing" type="number" step="1" value="0">
+              </label>
+              <label>READ (PX)
+                <input id="op-benchmark-read" type="number" min="0" step="1" value="0">
+              </label>
+              <label>SCORE
+                <input id="op-benchmark-score" type="number" min="0" step="1" value="0">
+              </label>
+            </div>
+            <button type="button" class="operator-button primary" data-op="save-benchmark">SAVE BENCHMARK</button>
+          </section>
+          <section class="operator-block">
+            <h3>RUN SETTINGS</h3>
+            <div class="operator-buttons">
+              <button id="op-sound" type="button" class="operator-button" data-op="sound">SOUND: ON</button>
+              <button type="button" class="operator-button" data-op="reads" data-reads="6">6 READS PER RUN</button>
+              <button type="button" class="operator-button" data-op="reads" data-reads="9">9 READS PER RUN</button>
+              <button id="op-skin" type="button" class="operator-button" data-op="skin">SKIN: CLASSIC</button>
+            </div>
+          </section>
+          <section class="operator-block operator-actions">
+            <h3>BOOTH ACTIONS</h3>
+            <div class="operator-buttons">
+              <button id="op-record" type="button" class="operator-button" data-op="record">RECORD CLIP</button>
+              <button type="button" class="operator-button" data-op="board">OPEN BOARD WINDOW</button>
+              <button type="button" class="operator-button" data-op="export">EXPORT CSV</button>
+              <button id="op-clear-today" type="button" class="operator-button danger" data-op="clear-today">CLEAR TODAY'S BOARD</button>
+            </div>
+          </section>
+        </div>
+        <p id="op-stats" class="operator-stats"></p>
+        <p id="op-status" class="operator-status" aria-live="polite"></p>
+        <p class="operator-hint">CTRL + SHIFT + O TO TOGGLE · ESC TO CLOSE</p>
+      </div>
+    </section>
   </div>
 
   <div id="rec-dot" class="rec-dot" hidden></div>

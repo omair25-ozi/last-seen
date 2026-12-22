@@ -1,6 +1,6 @@
 // Turns a finished run into the result card: SCORE, TIMING, READ and one title with its reason.
 import { LEVELS } from './levels.js';
-import { DECOYS, MAX_SCORE } from './smoke.js';
+import { maxScore, DECOYS, PER_WAVE } from './smoke.js';
 
 export const TITLES = {
   trigger: 'TRIGGER HAPPY', cold: 'COLD FEET', reader: 'SMOKE READER', metronome: 'METRONOME',
@@ -19,12 +19,12 @@ export const readText = (px) => (px === null ? '-' : `${readWord(px)} ${px} px`)
 
 // First rule that fits wins. s: the numbers from runReport().
 const RULES = [
-  ['trigger', (s) => s.early + s.baited >= 3, (s) => `${s.early + s.baited} of ${s.reads.length} shots came before NOW`],
-  ['cold', (s) => s.late >= 3, (s) => `${s.late} of ${s.reads.length} reads ended without a shot`],
-  ['reader', (s) => s.onTime >= 7 && s.readPx <= 45, (s) => `Only ${s.readPx} px off on average`],
-  ['metronome', (s) => s.onTime >= 7 && s.offBeat <= 65, (s) => `Shots only ${s.offBeat} ms away from the beat`],
+  ['trigger', (s) => s.early + s.baited >= Math.ceil(s.reads.length / 3), (s) => `${s.early + s.baited} of ${s.reads.length} shots came before NOW`],
+  ['cold', (s) => s.late >= Math.ceil(s.reads.length / 3), (s) => `${s.late} of ${s.reads.length} reads ended without a shot`],
+  ['reader', (s) => s.onTime >= Math.ceil(s.reads.length * 7 / 9) && s.readPx <= 45, (s) => `Only ${s.readPx} px off on average`],
+  ['metronome', (s) => s.onTime >= Math.ceil(s.reads.length * 7 / 9) && s.offBeat <= 65, (s) => `Shots only ${s.offBeat} ms away from the beat`],
   ['bloomer', (s) => s.waves[0] <= 2000 && s.waves[2] >= 1500 && s.waves[2] >= s.waves[0] + 200, (s) => `Wave 1: ${num(s.waves[0])} points. Wave 3: ${num(s.waves[2])}`],
-  ['patient', (s) => s.waveOnTime[2] === 3, () => `${DECOYS} decoys, 0 bites`],
+  ['patient', (s) => s.waveOnTime[2] === s.readsPerWave, (s) => `${s.decoys} decoys, 0 bites`],
   ['chaser', () => true, (s) => (s.bestPx === null ? '0 shots on time. They got away' : `Closest read: ${s.bestPx} px`)],
 ];
 
@@ -38,10 +38,12 @@ export function runReport(records, points, level = 'normal') {
   const hit = records.filter((r) => r.error !== null);
   const shots = records.filter((r) => r.offMs !== null);
   const wave = (n) => records.filter((r) => r.wave === n);
+  const readsPerWave = records.length / 3;
+  const hasReadDetails = records.some((r) => r.read);
   const stats = {
     level,
     score: points,
-    percent: (100 * points) / MAX_SCORE,
+    percent: (100 * points) / maxScore(records.length),
     timingMs: round(mean(shots.map((r) => r.offMs))),          // signed: minus = early; every shot counts
     offBeat: round(mean(shots.map((r) => Math.abs(r.offMs)))), // the same without the sign
     readPx: round(mean(hit.map((r) => r.error))),              // shots on time only: the others have no place to compare
@@ -54,6 +56,10 @@ export function runReport(records, points, level = 'normal') {
     bestStreak: Math.max(0, ...records.map((r) => r.streak)),
     waves: [1, 2, 3].map((n) => wave(n).reduce((a, r) => a + r.base, 0)),
     waveOnTime: [1, 2, 3].map((n) => wave(n).filter((r) => r.error !== null).length),
+    readsPerWave,
+    decoys: hasReadDetails
+      ? records.filter((r) => r.read && r.read.decoy).length
+      : Math.round(readsPerWave * DECOYS / PER_WAVE),
     levelName: LEVELS[level].name,
     reads: records,
   };

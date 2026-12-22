@@ -148,7 +148,7 @@ function makeDecoy({ smoke }, tm, rng) {
   return { at, end, angle: way.angle, x: way.x, y: way.y, speed: Math.min(430, (way.room + 50) / (end - at)) };
 }
 
-function makeRead(plan, index, { ghost, decoy }, tm, rng) {
+function makeRead(plan, index, { ghost, decoy }, tm, rng, perWave = PER_WAVE) {
   const speed = rng.range(plan.speed[0], plan.speed[1]) * (HIDDEN_RUN / (tm.late - tm.watch));
   const full = speed * (tm.late - tm.spot);
   const turn = plan.type === 'turn';
@@ -160,7 +160,7 @@ function makeRead(plan, index, { ghost, decoy }, tm, rng) {
   const y = turn
     ? rng.range(570, 630)
     : rng.range(BOX.y0 + Math.max(0, -dy), BOX.y1 - Math.max(0, dy));
-  const wave = Math.floor(index / PER_WAVE) + 1;
+  const wave = Math.floor(index / perWave) + 1;
   const read = { index, wave, type: plan.type, ghost, speed, x, y, angle, angle2: angle, turnAt: 0, ripple: null, decoy: null };
   if (turn) {
     read.angle2 = angle + (rng.chance(0.5) ? 1 : -1) * rng.range(0.8, 0.95);
@@ -185,16 +185,28 @@ const shuffle = (list, rng) => {
   return a;
 };
 
-export function generateReads(seed, cfg = LEVELS.normal) {
+export function generateReads(seed, cfg = LEVELS.normal, readCount = READS) {
   const rng = createRng(`${seed}|smoke`);
   const tm = smokeTiming(cfg);
-  const plan = [
-    ...STRAIGHT,                          // wave 1: straight runs, getting faster
-    ...shuffle(TRICKS, rng),              // wave 2: one of each trick
-    ...shuffle([STRAIGHT[2], ...shuffle(TRICKS, rng).slice(0, 2)], rng), // wave 3: a mix, with decoys
-  ];
-  const calm = shuffle([6, 7, 8], rng).slice(0, PER_WAVE - DECOYS);
-  return plan.map((p, i) => makeRead(p, i, { ghost: cfg.ghosts[i] || 0, decoy: i >= 6 && !calm.includes(i) }, tm, rng));
+  const perWave = readCount === 6 ? 2 : PER_WAVE;
+  const waveThreeStart = perWave * 2;
+  const plan = perWave === 3
+    ? [
+      ...STRAIGHT,                        // wave 1: straight runs, getting faster
+      ...shuffle(TRICKS, rng),            // wave 2: one of each trick
+      ...shuffle([STRAIGHT[2], ...shuffle(TRICKS, rng).slice(0, 2)], rng), // wave 3: a mix, with decoys
+    ]
+    : [
+      ...STRAIGHT.slice(0, perWave),      // wave 1: straight runs, getting faster
+      ...shuffle(TRICKS, rng).slice(0, perWave), // wave 2: a selection of tricks
+      ...shuffle([STRAIGHT[2], ...shuffle(TRICKS, rng).slice(0, 1)], rng), // wave 3: a mix, with decoys
+    ];
+  const decoys = Math.round(perWave * DECOYS / PER_WAVE);
+  const calm = shuffle(Array.from({ length: perWave }, (_, i) => waveThreeStart + i), rng).slice(0, perWave - decoys);
+  return plan.map((p, i) => makeRead(p, i, {
+    ghost: i < perWave ? cfg.ghosts[i] || 0 : 0,
+    decoy: i >= waveThreeStart && !calm.includes(i),
+  }, tm, rng, perWave));
 }
 
 // The one fixed read the ghost demo shows, with its own quick timing.
@@ -219,15 +231,17 @@ export const MAX_STREAK_MULT = 1.5;
 export const streakMult = (n) => (n < 3 ? 1 : Math.min(MAX_STREAK_MULT, 1 + (n - 2) / 10));
 
 // The best score a run can reach on NORMAL: nine perfect reads.
-export const MAX_SCORE = Array.from({ length: READS }, (_, i) => 1000 * streakMult(i + 1)).reduce((a, b) => a + b, 0);
+export const maxScore = (readCount = READS) => Array.from({ length: readCount }, (_, i) => 1000 * streakMult(i + 1)).reduce((a, b) => a + b, 0);
+export const MAX_SCORE = maxScore();
 
 export class SmokeDrill {
   // pick: which reads to play, as a function of all of them (attract). script: { tm, reads } for the ghost demo.
-  constructor({ seed, cfg = LEVELS.normal, pick = null, script = null, emit = () => {} }) {
+  constructor({ seed, cfg = LEVELS.normal, pick = null, script = null, readCount = READS, emit = () => {} }) {
     this.tm = script ? script.tm : smokeTiming(cfg);
     this.mult = script ? 1 : cfg.mult;
-    const all = script ? script.reads : generateReads(seed, cfg);
+    const all = script ? script.reads : generateReads(seed, cfg, readCount);
     this.reads = pick ? pick(all) : all;
+    this.readsPerWave = this.reads.length / 3;
     this.cards = !pick;                   // wave cards
     this.emit = emit;
     this.points = 0;

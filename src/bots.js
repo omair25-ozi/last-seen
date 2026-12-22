@@ -102,7 +102,7 @@ export function playSession(session, skill, seed, { dt = 1 / 60, onStep = null }
 }
 
 // The PRO BOT line on the card: the pro bot really plays the same nine reads.
-export function proBotRun(seed, level) {
-  const { score, timingMs, readPx } = playSession(new Session({ seed, level }), BOTS.pro, `${seed}|pro`).report;
+export function proBotRun(seed, level, readCount = 9) {
+  const { score, timingMs, readPx } = playSession(new Session({ seed, level, readCount }), BOTS.pro, `${seed}|pro`).report;
   return { label: 'PRO BOT', score, timingMs, readPx };
 }

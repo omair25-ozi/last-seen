@@ -7,19 +7,31 @@ export function attachInput({ win, doc, canvas, renderer, app, audio, ui }) {
   };
   const onDown = (ev) => {
     if (ev.button !== 0) return;
+    if (app.paused) return;
     if (ev.target.closest && ev.target.closest('button')) return;
-    audio.ensure();
     const p = toStage(ev);
+    if (p.x <= 80 && p.y >= 1000) { ui.cornerClick(); return; }
+    audio.ensure();
     app.pointer(p.x, p.y);
     renderer.pointer = p;
   };
   const onMove = (ev) => {
+    if (app.paused) return;
     if (app.mode === 'attract') { audio.warm(); return; }
     renderer.pointer = toStage(ev);
     app.moved();
   };
   const onMenu = (ev) => ev.preventDefault();
   const onKey = (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && !ev.altKey && (ev.key.toLowerCase() === 'o' || ev.code === 'KeyO')) {
+      ev.preventDefault();
+      if (!ev.repeat) ui.toggleOperator();
+      return;
+    }
+    if (app.paused) {
+      if (ev.key === 'Escape') { ev.preventDefault(); ui.closeOperator(); }
+      return;
+    }
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const k = ev.key;
     if (app.mode === 'card' && !app.entry.closed) {
