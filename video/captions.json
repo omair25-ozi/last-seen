@@ -1,0 +1,374 @@
+{
+  "output": "last-seen-contest-v1.mp4",
+  "music": "title",
+  "scenes": [
+    {
+      "id": "title",
+      "caption": "LAST SEEN. Where are they now?",
+      "parts": [
+        {
+          "clip": "title",
+          "at": "start",
+          "from": 0.4,
+          "dur": 6.5
+        }
+      ]
+    },
+    {
+      "id": "rule",
+      "caption": "One rule: shoot where the enemy is NOW.",
+      "parts": [
+        {
+          "clip": "pro",
+          "at": "read:0",
+          "from": 0,
+          "dur": 14.35
+        }
+      ]
+    },
+    {
+      "id": "turn",
+      "caption": "They turn.",
+      "parts": [
+        {
+          "clip": "pro",
+          "at": "read:3",
+          "from": 0.3,
+          "dur": 6.85
+        }
+      ]
+    },
+    {
+      "id": "brake",
+      "caption": "They brake.",
+      "parts": [
+        {
+          "clip": "pro",
+          "at": "read:4",
+          "from": 0.3,
+          "dur": 6.85
+        }
+      ]
+    },
+    {
+      "id": "back",
+      "caption": "They double back.",
+      "parts": [
+        {
+          "clip": "first",
+          "at": "read:5",
+          "from": 0.3,
+          "dur": 6.75
+        }
+      ]
+    },
+    {
+      "id": "decoy",
+      "caption": "Wave 3 lies to you.",
+      "parts": [
+        {
+          "clip": "first",
+          "at": "read:8",
+          "from": 0.3,
+          "dur": 6.85
+        }
+      ]
+    },
+    {
+      "id": "wait",
+      "caption": "Ignore the decoy. Wait for NOW.",
+      "parts": [
+        {
+          "clip": "pro",
+          "at": "read:7",
+          "from": 0.6,
+          "dur": 6.6
+        }
+      ]
+    },
+    {
+      "id": "card",
+      "caption": "Your card shows the truth: where every enemy really was.",
+      "parts": [
+        {
+          "clip": "first",
+          "at": "mode:card",
+          "from": 0.3,
+          "dur": 8.7
+        }
+      ]
+    },
+    {
+      "id": "initials",
+      "caption": "Three letters and you're on the board.",
+      "parts": [
+        {
+          "clip": "booth",
+          "at": "entry:A",
+          "from": -0.9,
+          "dur": 6
+        }
+      ]
+    },
+    {
+      "id": "board",
+      "caption": "Booth-ready: offline board, auto-reset, about 78 s a run.",
+      "parts": [
+        {
+          "clip": "board",
+          "at": "mode:card",
+          "from": -1.6,
+          "dur": 5,
+          "zoom": true
+        },
+        {
+          "clip": "board",
+          "at": "mode:card",
+          "from": 8.4,
+          "dur": 3,
+          "zoom": true
+        },
+        {
+          "clip": "booth",
+          "at": "mode:attract",
+          "from": -3,
+          "dur": 6
+        }
+      ]
+    },
+    {
+      "id": "levels",
+      "caption": "Three levels: EASY, NORMAL, PRO.",
+      "parts": [
+        {
+          "clip": "panel",
+          "at": "mark:easy",
+          "from": -1.2,
+          "dur": 4.9
+        }
+      ]
+    },
+    {
+      "id": "seed",
+      "caption": "Same seed for a whole crowd: ?seed=FINALS",
+      "parts": [
+        {
+          "clip": "seed",
+          "at": "start",
+          "from": 1.5,
+          "dur": 4.5,
+          "zoom": true
+        }
+      ]
+    },
+    {
+      "id": "panel",
+      "caption": "Long queue? Staff switch to a 6-read quick run.",
+      "parts": [
+        {
+          "clip": "panel",
+          "at": "mark:corner",
+          "from": -0.1,
+          "dur": 6.5
+        },
+        {
+          "clip": "panel",
+          "at": "mark:play",
+          "from": -0.4,
+          "dur": 6.6
+        }
+      ]
+    },
+    {
+      "id": "webstorm-project",
+      "caption": "LAST SEEN is a WebStorm project.",
+      "parts": [
+        {
+          "still": "webstorm-project",
+          "dur": 4
+        }
+      ]
+    },
+    {
+      "id": "webstorm-junie",
+      "caption": "Junie in WebStorm built the operator panel\nand crash-safe scores.",
+      "parts": [
+        {
+          "still": "webstorm-junie-v3.2-done",
+          "dur": 8
+        }
+      ]
+    },
+    {
+      "id": "webstorm-commit",
+      "caption": "Junie's work in the Git log: v3.2, commit f2fc938.",
+      "parts": [
+        {
+          "still": "webstorm-commit-v3.2",
+          "dur": 4
+        }
+      ]
+    },
+    {
+      "id": "webstorm-decisions",
+      "caption": "Every decision is logged in DECISIONS.md.",
+      "parts": [
+        {
+          "still": "webstorm-decisions",
+          "dur": 4
+        }
+      ]
+    },
+    {
+      "id": "numbers",
+      "caption": "Tuned with simulated players.",
+      "parts": [
+        {
+          "dur": 11,
+          "card": [
+            {
+              "text": "SCORE, % OF THE BEST POSSIBLE",
+              "x": 200,
+              "y": 150,
+              "size": 38,
+              "color": "9BE4FF"
+            },
+            {
+              "text": "First-timer",
+              "x": 200,
+              "y": 250,
+              "size": 64,
+              "in": 0.5
+            },
+            {
+              "text": "39%",
+              "x": 800,
+              "y": 230,
+              "size": 92,
+              "color": "FFB25A",
+              "in": 0.5,
+              "right": true
+            },
+            {
+              "text": "Good",
+              "x": 200,
+              "y": 400,
+              "size": 64,
+              "in": 1.1
+            },
+            {
+              "text": "61%",
+              "x": 800,
+              "y": 380,
+              "size": 92,
+              "color": "FFB25A",
+              "in": 1.1,
+              "right": true
+            },
+            {
+              "text": "Pro",
+              "x": 200,
+              "y": 550,
+              "size": 64,
+              "in": 1.7
+            },
+            {
+              "text": "90%",
+              "x": 800,
+              "y": 530,
+              "size": 92,
+              "color": "FFB25A",
+              "in": 1.7,
+              "right": true
+            },
+            {
+              "text": "NORMAL level, 200 simulated runs each",
+              "x": 200,
+              "y": 720,
+              "size": 32,
+              "color": "A9B8D6",
+              "in": 1.7
+            },
+            {
+              "text": "CHECKS",
+              "x": 1120,
+              "y": 150,
+              "size": 38,
+              "color": "9BE4FF"
+            },
+            {
+              "text": "100 of 100 tests pass",
+              "x": 1120,
+              "y": 250,
+              "size": 60,
+              "in": 2.6
+            },
+            {
+              "text": "500-run soak test",
+              "x": 1120,
+              "y": 400,
+              "size": 60,
+              "in": 3.3
+            },
+            {
+              "text": "144 fps in play",
+              "x": 1120,
+              "y": 550,
+              "size": 60,
+              "in": 4
+            },
+            {
+              "text": "1920x1080, the limit of the test screen",
+              "x": 1120,
+              "y": 720,
+              "size": 32,
+              "color": "A9B8D6",
+              "in": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "caption": "Play it: omair25-ozi.github.io/scouted",
+      "parts": [
+        {
+          "dur": 9,
+          "card": [
+            {
+              "text": "LAST SEEN",
+              "y": 190,
+              "size": 210,
+              "font": "heavy",
+              "color": "D8F1FF"
+            },
+            {
+              "text": "Where are they NOW?",
+              "y": 450,
+              "size": 70,
+              "color": "9BE4FF"
+            },
+            {
+              "text": "Code: github.com/omair25-ozi/scouted",
+              "y": 590,
+              "size": 48
+            },
+            {
+              "text": "Gameplay in this video: the game's own simulated players. Sound: the game's own.",
+              "y": 730,
+              "size": 32,
+              "color": "A9B8D6"
+            },
+            {
+              "text": "Fan-made booth game. Not affiliated with or endorsed by Cloud9 or JetBrains.",
+              "y": 780,
+              "size": 32,
+              "color": "A9B8D6"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

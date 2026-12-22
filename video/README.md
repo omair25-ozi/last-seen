@@ -1,0 +1,67 @@
+# Contest video: how it was made
+
+`last-seen-contest-v1.mp4`: 2:26, 1920x1080, 60 fps, about -16 LUFS. Captions only, no voice. The MP4 and the raw clips are not in Git.
+
+## Tools
+
+| Part | Tool |
+|---|---|
+| Script, recording and cut | Claude Code (Claude Opus 5.6), from task file `docs/prompts/09-video.md` |
+| Game picture and sound | the game's own clip recorder, in headless Chrome with a new empty profile and no network |
+| Second screen (NEW #1), level buttons, operator panel | Chrome's screencast. The clip recorder does not paint the panel, and two recorders at once gave black pictures. The mouse pointer and click rings are added by `record.mjs`; the red recording dot is hidden |
+| Cut, captions, cards, loudness | ffmpeg |
+| WebStorm still | supplied in `stills/`, not made here |
+
+No stock footage and no AI video. Music and effects are the game's own. The game code was not changed; the clips are from the built v3.3 file.
+
+## Who plays
+
+Nobody real. The players are the game's own simulated players (`src/bots.js`), aiming and clicking with mouse events in real time; the end card says so.
+AAA, BOT, BBB and so on are sample initials, and the runs already on the board were simulated before recording.
+`?autobot=4` from the task was not used: it plays many times faster than real time, has no sound and shows a chart over the game.
+
+| Clip | What it is |
+|---|---|
+| `pro` | pro bot, seed `v1941`: HEADSHOTs, turn, brake, decoy ignored |
+| `first` | first-timer bot, seed `v541`: double-back MISS, BAITED, TRIGGER HAPPY card |
+| `booth` + `board` | one pro bot run on a normal booth day, and the second screen during that run |
+| `panel` | level buttons, five corner clicks, 6 READS, a six-read run |
+| `seed` | second screen with `?seed=FINALS` |
+| `title` | title screen; its music also runs under the cards and stills |
+
+## Numbers
+
+| On screen | From `BUILD_LOG.md` |
+|---|---|
+| 39% / 61% / 90% | v3, table "Bots", NORMAL (39.2, 61.4, 89.7). v3.3 says nine-read scores have not moved |
+| 100 of 100 tests, 500-run soak | v3.3, "Checks" (the Node soak) |
+| 144 fps in play | v3.3, "Speed": waves 1 to 3, headless Chrome, 144 Hz limit. Title, demo and card had 137 to 144 |
+| about 78 s a run | v3, "Run length": first run with the demo, NORMAL, 77.6 s up to the card, simulated |
+| commit f2fc938 | Git log and `docs/JETBRAINS.md` |
+
+Scores inside the game pictures are whatever that run scored.
+
+## Changed from the shot list
+
+- "about 72 s a player" is now "about 78 s a run". 72 s is PLAY AGAIN without the demo; a new fan gets the demo.
+- "every path, every shot" is now "where every enemy really was". Since v3.1 the card shows only the last read with path and shot, the others as dots.
+- "They brake. They turn." is now turn first, then brake: the order in the recorded run.
+
+## Stills to add
+
+Put these in `stills/` (.png or .jpg) and run the script again. Until then each is a dark card with "WebStorm still to add".
+
+- `webstorm-project`: the project open in WebStorm
+- `webstorm-commit-v3.2`: the Git log with Junie's commit f2fc938
+- `webstorm-decisions`: DECISIONS.md open in WebStorm
+
+## Build it again
+
+```
+node build.mjs                    # dist/last-seen.html
+node video/record.mjs             # raw clips, about 8 minutes; or only some: node video/record.mjs pro first
+node video/make-video.mjs         # the MP4, about 4 minutes; or only some scenes: node video/make-video.mjs end numbers
+```
+
+Needs Node 22 or newer, Chrome and ffmpeg on Windows (Segoe UI fonts). Texts, order and lengths are in `captions.json`. Cuts are tied to game events
+("read 3", "card"), so they still fit after a new recording. A new recording can differ by a few points.

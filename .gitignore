@@ -24,3 +24,8 @@ release/*
 .idea/dataSources.local.xml
 .idea/httpRequests/
 .idea/queries/
+
+# contest video: big files (recreate with: node video/record.mjs, node video/make-video.mjs)
+video/raw/
+video/build/
+video/*.mp4
