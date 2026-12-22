@@ -5,7 +5,7 @@ BUILD_LOG.md). Read DECISIONS.md, BUILD_LOG.md, README.md, docs/prompts/03-scout
 04-booth-ready.md, src/ and tests/ first. Same hard rules as task 03 (no dependencies, plain JS modules, canvas 2D,
 WebAudio, one-file build, offline, no Riot IP, Cloud9 blue #00AEEF allowed as an accent only).
 
-**Work on a new branch `v3-last-seen`, created from the current HEAD. Do not touch `main`. Do not push.**
+**Work on the branch `v3-last-seen` (already created and checked out from v2.2; it holds only this prompt commit). Do not touch `main`. Do not push.**
 Omair will play both versions and choose. Keep everything working on the branch at every commit.
 
 ## Why (write this into DECISIONS.md as a dated note, plainly)
