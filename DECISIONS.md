@@ -71,3 +71,11 @@ The code is mostly written by AI coding agents (Claude Code), directed and play-
 - Decision: the contest entry is LAST SEEN v3. SCOUTED v2.2 stays on branch `v2-scouted` as history.
 - v3 becomes `main` and is pushed, so the GitHub Pages demo shows LAST SEEN.
 - Next: Junie Task 05 (operator panel) and Task 07 (polish) in WebStorm, typed by Omair.
+
+## 22 Dec 2026, ~12:25 IST: cover images with Runway (outside the game)
+
+- Omair asked for better graphics with Runway and approved ~30 credits. 6 images made (24 credits): 3 Devpost covers (3:2)
+  and 3 YouTube thumbnails (16:9), styled from a screenshot of the real title screen. Saved in D:\UPLOAD-ME\3 Contest covers.
+- Decision: AI images are used only for the cover and thumbnail, NOT inside the game. The game keeps its code-drawn art
+  (small, offline, readable). The Devpost text will say the cover art is AI-generated.
+- Omair also asked for a more 3D look inside the game: added to Task 07 for Junie in WebStorm (drawing only, same gameplay).
