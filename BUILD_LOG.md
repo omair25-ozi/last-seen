@@ -3,7 +3,7 @@
 ## v3 LAST SEEN: 22 Dec 2026
 
 v3 changes made with Claude Code in a terminal outside WebStorm (started from the Claude desktop app), not in a JetBrains Air session,
-from task file 06. Built on the branch `v3-last-seen`; SCOUTED v2.2 stays on `main`. The session was interrupted once by an app restart.
+from task file 06. Built on the branch `v3-last-seen`; SCOUTED v2.2 is commit 4701dd5 (branch `v2-scouted`); `main` is still v2.1. The session was interrupted once by an app restart.
 
 ### What changed
 

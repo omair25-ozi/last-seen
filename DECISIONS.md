@@ -62,5 +62,5 @@ The code is mostly written by AI coding agents (Claude Code), directed and play-
   this project is the smoke read: predict WHERE a hidden enemy is, on a 3-2-1 beat (WHEN).
 - Recommendation by Claude (manager role): make the smoke read the whole game, under the project's first name LAST SEEN (first
   commit "Last Seen v1", 21 Dec).
-- Status: built as v3 on the branch `v3-last-seen` from docs/prompts/06-last-seen.md. SCOUTED v2.2 stays untouched on `main`.
+- Status: built as v3 on the branch `v3-last-seen` from docs/prompts/06-last-seen.md. SCOUTED v2.2 is commit 4701dd5 (branch `v2-scouted`); `main` is still v2.1 (69f2e59). Neither was changed.
   Waiting for Omair's play-test of both and his decision.
