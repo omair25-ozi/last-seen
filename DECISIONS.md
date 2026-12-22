@@ -84,3 +84,10 @@ The code is mostly written by AI coding agents (Claude Code), directed and play-
 
 - Omair could not use the computer ("i cant do anything right now"). To keep the 3D look moving, Task 07 runs in
   Claude Code (Claude Max) in a terminal outside WebStorm. Task 05 (operator panel) stays reserved for Junie in WebStorm.
+
+## 22 Dec 2026, ~14:00: v3.1 (3D look) checked; Task 05 renamed to v3.2
+- Task 07 committed 4d475b8 (v3.1). Re-checked outside the task: 83/83 tests, built file 215.8 KB, web zip 68.2 KB,
+  `window.__lastSeen` only with ?debug or ?autobot, bot scores unchanged. Played one bot run in a browser: 3D title,
+  shaded enemy, layered smoke, countdown placed beside the cloud, 0 errors.
+- Not pushed to main yet: Omair has not played v3.1. It goes live after he plays it.
+- Junie Task 05 now commits as v3.2 so the version numbers stay in order.

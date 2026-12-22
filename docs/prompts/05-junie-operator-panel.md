@@ -37,6 +37,6 @@ readable from 3 m, do not push.
   gesture opens the panel only when the 5 clicks are within 3 s; the game is paused while the panel is open.
 
 ## Finish
-- README: an "Operator panel" section. BUILD_LOG: "v2.2 operator panel" section with the line
-  "v2.2 operator panel built by Junie in WebStorm, directed by Mohammed Omair."
-- `node --test` and `node build.mjs` pass. Commit (no push): `v2.2: operator panel and crash-safe storage (Junie)`.
+- README: an "Operator panel" section. BUILD_LOG: "v3.2 operator panel" section with the line
+  "v3.2 operator panel built by Junie in WebStorm, directed by Mohammed Omair."
+- `node --test` and `node build.mjs` pass. Commit (no push): `v3.2: operator panel and crash-safe storage (Junie)`.
