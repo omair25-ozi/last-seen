@@ -55,6 +55,12 @@ export function fixedSeed(search = '') {
   return s && /^[\w-]{1,32}$/.test(s) ? s : null;
 }
 
+// The debug handle on window is only there for ?debug=1 and for the bot (?autobot=N), never on a booth screen.
+export function debugHandle(search = '') {
+  const q = new URLSearchParams(search);
+  return q.get('debug') === '1' || q.has('autobot');
+}
+
 // ?event=Name puts the name of the event on the card (letters, digits, spaces and . & ' - ; max 28 characters).
 export function eventName(search = '', fallback = '') {
   const s = (new URLSearchParams(search).get('event') || '').replace(/[^\p{L}\p{N} .&'-]/gu, '').trim().slice(0, 28);

@@ -34,6 +34,7 @@ h2 { font-size: 40px; letter-spacing: 0.12em; color: var(--ice); }
 /* ---------- attract ---------- */
 .attract { position: absolute; inset: 0; text-align: center; }
 .attract .logo { position: absolute; left: 0; right: 0; top: 36px; font-size: 236px; }
+.attract .logo { color: transparent; text-shadow: none; } /* the canvas draws it in 3D (render.js) */
 .tagline { position: absolute; left: 0; right: 0; top: 272px; font-size: 84px; letter-spacing: 0.04em; color: var(--ice); text-shadow: 0 4px 20px var(--navy); }
 .cta {
   position: absolute; left: 50%; top: 696px; width: 1100px; margin-left: -550px; padding: 20px 0 14px;

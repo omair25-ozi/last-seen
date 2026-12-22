@@ -1,5 +1,71 @@
 # Build log
 
+## v3.1 polish: 22 Dec 2026
+
+v3.1 changes made with Claude Code (Claude Opus 5.6) in a terminal outside WebStorm (started from the Claude desktop app), from task file
+07. The task was planned for Junie in WebStorm; Junie made none of these changes. Built on the branch `v3-last-seen`.
+
+### What changed
+
+- **Card:** the replay shows only the last read in full (hidden path, enemy, shot). The other eight are faint dots where the enemy was, in
+  the colour of their result. The legend lists only the results that are in the picture.
+- **SHOOT NOW! and 3-2-1 never cover the smoke.** They stand at the top if the cloud leaves room there, otherwise below it, otherwise
+  beside it, in one or two lines (`src/callout.js`). The place depends only on the cloud and the run in the open, so it does not give a
+  trick or a decoy away.
+- **Debug handle:** `window.__lastSeen` exists only with `?debug=1` or `?autobot=`. The same goes for `window.__lastSeenBoard` on the
+  second screen, which the task did not name.
+- **Sound** is built on the first mouse move over the title screen; the click only starts it.
+- **3D look**, drawing only: no position, time, score or read has changed. The bots score exactly what they scored in v3.
+
+### Before and after
+
+| | v3 | v3.1 |
+|---|---|---|
+| Enemy | flat colours, light turned with the body | round shading with the light always from the top left, dark rim at the bottom right, a side wall, cast shadow, smaller glow |
+| Smoke | one layer over a dark base | four layers that drift at different speeds, lit upper left edge, dark core, bright tufts on top, softer shadow further away |
+| Floor | thin tile edges | bevelled tiles, openings with a lower deck that slides slowly under them; the vignette is as before |
+| Shots | a line, sparks that slow down | a bolt that narrows towards the floor, with its shadow; sparks and the empty case fall, bounce and have shadows; rings with a lit edge |
+| Big words | HEADSHOT and the others flat, the title a CSS shadow | all extruded with bevel and shadow, painted ahead on the title screen |
+
+With reduced motion the lower deck and the drift of the smoke layers stand still. The shimmer of the enemy through the smoke keeps its old, larger
+glow; its body has the new shading.
+
+### Speed at 1920x1080, real time (headless Chrome 159, integrated AMD Radeon, 144 Hz, two full first runs each, taken in turns)
+
+| | Title | Demo | Wave 1 | Wave 2 | Wave 3 | Card |
+|---|---:|---:|---:|---:|---:|---:|
+| v3 | 134, 134 fps | 143, 143 | 144, 144 | 143, 141 | 143, 142 | 139, 139 |
+| v3.1 | 123, 134 fps | 144, 143 | 144, 144 | 144, 141 | 143, 131 | 138, 138 |
+
+No frame during a read took longer than 25 ms. On the title screen 7 to 9 did (v3: 5), the longest 0.32 s.
+While another game was running on the same graphics chip both versions fell below 120 fps in most runs. Graphics time per frame in the smoke,
+measured in that situation: 7.1 to 7.3 ms in v3, 5.9 to 6.0 ms in v3.1. The new drawing was paid for by painting the cloud at a lower resolution
+and only every third frame at 144 Hz, and by adding the light beams together with the bloom.
+
+Longest frame around the first click (two tries each): v3 0.36 s and 0.12 s, v3.1 0.035 s twice. The work moved to the first mouse move, where it
+takes 0.08 to 0.10 s. The first shot had no pause in either version (14 to 21 ms).
+
+File size: `dist/last-seen.html` is 215.8 KB (was 195.3), 28 modules.
+
+### Tests: 83 of 83 pass (Node 24, Windows 11)
+
+New: `tests/polish.test.js` (words against smoke over 5,400 reads, card, debug handle, input) and one audio test. The Node soak test (500
+sessions) passes with 8.4 MB heap at the end.
+
+Browser soak, 150 sessions (`?autobot=150`): 0 errors, heap after clean-up 2.8 MB at session 100 and 2.9 MB at 150, 111 to 123 fps on average, slowest
+second 59 fps. That is a little slower than v3 (123 to 137 in its 500 sessions). The chart and numbers in `docs/` and the README are still
+the ones of v3.
+
+Screenshots looked at: title, attract, demo, intro, reads in all three waves, HEADSHOT, HIT, CLOSE, MISS, TOO EARLY, decoy, wave card, card, DEBUG
+MODE, reduced motion, a 1400x1080 window.
+
+### Not checked, and known
+
+- No real person has seen the new look or played v3.1, and nobody has listened to it.
+- TOO EARLY and BAITED still stand over the smoke. By then the shot of that read is gone.
+- On the title screen the words between title and button can be as small as 95 px instead of 123 px, so that they miss the smoke there too.
+- `release/` was not packaged again and the clip recorder was not run with the new drawing.
+
 ## v3 LAST SEEN: 22 Dec 2026
 
 v3 changes made with Claude Code in a terminal outside WebStorm (started from the Claude desktop app), not in a JetBrains Air session,

@@ -7,7 +7,7 @@ import { createMemoryStorage } from './leaderboard.js';
 import { attachInput } from './input.js';
 import { createUI } from './ui.js';
 import { startBoard } from './board.js';
-import { fixedSeed, eventName } from './rng.js';
+import { fixedSeed, eventName, debugHandle } from './rng.js';
 import { W, H, STORAGE_PREFIX, DEFAULT_EVENT } from './config.js';
 import { SCORES_KEY, STATS_KEY, LIVE_KEY } from './leaderboard.js';
 import { installHooks, attachShortcuts } from './operator-hooks.js';
@@ -50,7 +50,7 @@ function boot(win, doc) {
     skinPage(doc);
     const lookAgain = () => { if (useSkin(storage.getItem(SKIN_KEY)) !== doc.body.dataset.skin) skinPage(doc); };
     sync.on(lookAgain);                  // before the board's own listener, so it already uses the new title names
-    const stop = startBoard({ doc, win, storage, sync, seed });
+    const stop = startBoard({ doc, win, storage, sync, seed, debug: debugHandle(search) });
     const recorder = createRecorder({ win, doc, onChange: showDot }); // no sound on this screen
     const unhook = installHooks({ startRecording: recorder.start, stopRecording: recorder.stop, isRecording: () => recorder.recording });
     const offKeys = attachShortcuts(win);
@@ -143,9 +143,9 @@ function boot(win, doc) {
     sync.close();
   });
 
-  // Debug handle for automated play-checks (to be removed before the final submission).
+  // Debug handle for automated play-checks: ?debug=1 or ?autobot=N only.
   // step(seconds) advances the game by hand, for example when the tab is in the background.
-  win.__lastSeen = {
+  if (debugHandle(search)) win.__lastSeen = {
     app, renderer, audio, ui, recorder, auto,
     step(seconds, dt = 1 / 60) { for (let t = 0; t < seconds; t += dt) step(dt); },
   };

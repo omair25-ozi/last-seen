@@ -54,6 +54,26 @@ test('muting the music leaves the effects on', () => {
   assert.ok(a.voiceCount() > before, 'music is back');
 });
 
+test('warm() builds everything once and stays silent; ensure() starts it', () => {
+  const real = globalThis.AudioContext;
+  let made = 0, resumed = 0;
+  globalThis.AudioContext = function () { made++; return Object.assign(fakeContext(), { state: 'suspended', resume() { resumed++; this.state = 'running'; return Promise.resolve(); }, close: () => Promise.resolve() }); };
+  try {
+    const a = createAudio();
+    assert.equal(a.warm(), true);
+    assert.equal(a.warm(), true);
+    a.update(); a.sfx('shot');
+    assert.deepEqual([made, resumed, a.voiceCount()], [1, 0, 0]);
+    a.ensure();
+    a.sfx('shot');
+    assert.deepEqual([made, resumed], [1, 1]);
+    assert.ok(a.voiceCount() > 0);
+    a.dispose();
+  } finally {
+    if (real) globalThis.AudioContext = real; else delete globalThis.AudioContext;
+  }
+});
+
 test('without WebAudio the game runs silently', () => {
   const a = createAudio();
   assert.equal(a.ensure(), false);

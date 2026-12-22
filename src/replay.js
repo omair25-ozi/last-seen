@@ -1,13 +1,14 @@
-// The TRUTH REPLAY on the result card: the arena with every hidden path and every shot, landing one after another.
+// The TRUTH REPLAY on the result card. The reads land one after another: the first eight as faint dots where the
+// enemy was, the last one in full with its hidden path and the shot, so the finished picture has one thing to look at.
 // It only reads the report. t = seconds since the replay started; anything past the end draws the finished picture.
 import { W, H, TOP_BAR, REPLAY_TIME } from './config.js';
 import { hiddenPath } from './smoke.js';
-import { SKY, WHITE, TAU, BAND_COLOR, clamp01, easeOut, pop, paintArena } from './art.js';
+import { SKY, WHITE, TAU, BAND_COLOR, clamp01, easeOut, pop, rgba, paintArena, floorSprites } from './art.js';
 import { skinCanvases, skinContext, skinName } from './skin.js';
 
 const TOP = TOP_BAR;                      // the arena without the space for the HUD
 export const REPLAY_W = 1068, REPLAY_H = Math.round((REPLAY_W * (H - TOP)) / W);
-const LEGEND = [['head', 'HEADSHOT'], ['hit', 'HIT'], ['close', 'CLOSE'], ['miss', 'MISS'], ['early', 'EARLY'], ['bait', 'BAITED']];
+const LEGEND = [['head', 'HEADSHOT'], ['hit', 'HIT'], ['close', 'CLOSE'], ['miss', 'MISS'], ['late', 'LATE'], ['early', 'EARLY'], ['bait', 'BAITED']];
 
 // An X for a shot on time, a ring for one before NOW: the bands differ in more than colour.
 function mark(g, x, y, band, k) {
@@ -29,14 +30,17 @@ export class Replay {
     canvas.width = REPLAY_W;
     canvas.height = REPLAY_H;
     this.g = skinContext(canvas.getContext('2d'));
-    this.floor = skinCanvases(makeCanvas)();
+    this.makeCanvas = skinCanvases(makeCanvas);
+    this.floor = this.makeCanvas();
     this.skin = null;
     this.items = [];
+    this.bands = [];
     this.last = -1;
   }
 
   load(reads) {
     this.items = reads.map((r) => ({ r, path: hiddenPath(r.read, r.enterAt, r.truthAt) }));
+    this.bands = LEGEND.filter(([band]) => reads.some((r) => r.band === band)); // only what is in the picture
     this.last = -1;
   }
 
@@ -49,7 +53,9 @@ export class Replay {
     this.floor.height = REPLAY_H;
     const f = this.floor.getContext('2d');
     this._space(f);
-    paintArena(f);
+    paintArena(f, floorSprites(this.makeCanvas));
+    f.fillStyle = 'rgba(4,9,26,0.4)';    // pushed back, so the marks read first
+    f.fillRect(0, 0, W, H);
   }
 
   draw(t) {
@@ -67,9 +73,16 @@ export class Replay {
     this.items.forEach(({ r, path }, i) => {
       const age = t - (i * REPLAY_TIME) / n;
       if (age <= 0) return;
-      this._item(r, path, age);
+      if (i < n - 1) this._dot(r, age); else this._item(r, path, age);
     });
     this._legend();
+  }
+
+  _dot(r, age) {
+    const { g } = this;
+    const k = pop(age / 0.2);
+    g.fillStyle = rgba(BAND_COLOR[r.band], 0.5);
+    g.beginPath(); g.arc(r.tx, r.ty, Math.max(0, 13 * k), 0, TAU); g.fill();
   }
 
   _item(r, path, age) {
@@ -80,7 +93,7 @@ export class Replay {
     g.save();
     g.lineJoin = 'round';
     g.lineCap = 'round';
-    for (const [w, c, a] of [[12, 'rgba(3,7,20,0.8)', 1], [6, color, 0.9]]) {
+    for (const [w, c, a] of [[20, 'rgba(3,7,20,0.8)', 1], [11, color, 1]]) {
       g.globalAlpha = a;
       g.strokeStyle = c;
       g.lineWidth = w;
@@ -93,16 +106,16 @@ export class Replay {
       const u = clamp01((age - 0.2) / 0.12);
       if (r.error !== null) {              // how far off
         g.strokeStyle = 'rgba(255,255,255,0.75)';
-        g.lineWidth = 3;
-        g.setLineDash([9, 9]);
+        g.lineWidth = 5;
+        g.setLineDash([14, 12]);
         g.beginPath(); g.moveTo(r.tx, r.ty); g.lineTo(r.tx + (r.x - r.tx) * u, r.ty + (r.y - r.ty) * u); g.stroke();
         g.setLineDash([]);
       }
       g.fillStyle = 'rgba(3,7,20,0.85)';   // the enemy at NOW
-      g.beginPath(); g.arc(r.tx, r.ty, 19, 0, TAU); g.fill();
+      g.beginPath(); g.arc(r.tx, r.ty, 27, 0, TAU); g.fill();
       g.fillStyle = WHITE;
-      g.beginPath(); g.arc(r.tx, r.ty, 13, 0, TAU); g.fill();
-      if (r.x !== null) mark(g, r.x, r.y, r.band, 0.4 + 0.6 * pop(age / 0.32));
+      g.beginPath(); g.arc(r.tx, r.ty, 19, 0, TAU); g.fill();
+      if (r.x !== null) mark(g, r.x, r.y, r.band, 0.6 + 0.9 * pop(age / 0.32));
     }
     g.restore();
   }
@@ -114,17 +127,18 @@ export class Replay {
     g.font = '700 44px Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Segoe UI", system-ui, sans-serif';
     g.textAlign = 'left';
     g.textBaseline = 'middle';
-    let x = 46;
     g.fillStyle = WHITE;
+    g.fillText('YOUR LAST READ', 40, TOP + 52);
+    let x = 46;
     g.beginPath(); g.arc(x, H - 33, 13, 0, TAU); g.fill();
     g.fillStyle = SKY;
     g.fillText('ENEMY AT NOW', x + 32, H - 30);
     x += 400;
-    for (const [band, name] of LEGEND) {
+    for (const [band, name] of this.bands) {
       mark(g, x, H - 33, band, 0.75);
       g.fillStyle = BAND_COLOR[band];
       g.fillText(name, x + 32, H - 30);
-      x += 84 + name.length * 27;
+      x += 76 + name.length * 27;
     }
   }
 }

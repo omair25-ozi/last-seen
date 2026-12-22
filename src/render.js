@@ -1,10 +1,11 @@
 // Canvas renderer. Reads game state, never changes it. Everything is drawn in stage pixels (1920 x 1080)
 // through one transform. The art itself lives in art.js; this file does scenes, effects and the HUD.
 import { W, H, TOP_BAR, INTRO_TIME, HERO_TIME, TURN_TIME, WAVE_TIME, OUTRO_TIME, WIPE_TIME } from './config.js';
-import { enemyAt, decoyAt, hiddenPath, smokeDepth, PER_WAVE, READS } from './smoke.js';
+import { enemyAt, decoyAt, hiddenPath, smokeDepth, PER_WAVE, READS, LABELS } from './smoke.js';
 import { createRng } from './rng.js';
+import { calloutSpot, PLAY_AREA, DEMO_AREA, TITLE_AREA } from './callout.js';
 import {
-  FONT, SKY, ICE, ORANGE, AMBER, RED, WHITE, TAU, BAND_COLOR, clamp, clamp01, easeOut, pop,
+  FONT, SKY, ICE, ORANGE, AMBER, RED, WHITE, TAU, BAND_COLOR, WELL, DECK, WORD_PX, clamp, clamp01, easeOut, pop,
   makeSprites, paintArena, paintWord, drawFigure, drawBug, drawOutline, drawHand,
 } from './art.js';
 import { skinName, skinContext, skinCanvases } from './skin.js';
@@ -16,7 +17,17 @@ const KICK_PX = 11;                      // the view jumps up a little with ever
 const HIT_STOP = 0.06;
 const SLOW_MO = 0.25;                    // a HEADSHOT plays at half speed for this long
 const BLOOM = 0.55;
-const CLOUD = { x: -200, y: -150, w: W + 400, h: H + 300, k: 0.5 }; // smoke is soft, so half size looks the same and costs a quarter
+const CLOUD_EVERY = 1 / 65;              // seconds between two paintings of the cloud: every frame on a 60 Hz screen, every third on 144 Hz
+const GRAVITY = 2600;                    // for sparks and the empty case, in stage pixels
+// The four depths of a cloud, from the floor up. Each drifts as a whole: the higher, the faster and the further.
+const DRIFT = { haze: [0.2, 9], deep: [0.33, 7], body: [0.5, 12], crest: [0.8, 24] }; // radians per second, pixels
+const RESULT_PX = 220;                   // result words are shown smaller than SHOOT NOW!, so they are painted smaller
+const RESULTS = [...Object.keys(LABELS).map((band) => [LABELS[band], band === 'early' || band === 'late' ? RED : BAND_COLOR[band]]),
+  ...Array.from({ length: READS - 2 }, (_, i) => [`x${i + 3} STREAK`, ORANGE])];
+// Every big word of a run. They are painted on the title screen, one at a time, so no word costs time during a read.
+const WORDS = [['LAST SEEN', WHITE], ['?', AMBER], ['SHOOT NOW!', AMBER], ['SHOOT', AMBER], ['NOW!', AMBER], ['3', WHITE], ['2', WHITE], ['1', WHITE],
+  ['YOUR TURN', AMBER], ['WAVE 2', WHITE], ['WAVE 3', WHITE], ...RESULTS.map(([text, color]) => [text, color, RESULT_PX])];
+const CLOUD = { x: -200, y: -150, w: W + 400, h: H + 300, k: 0.45 }; // smoke is soft, so less than half size looks the same and costs a fifth
 
 export class Renderer {
   constructor({ canvas, ctx, makeCanvas }) {
@@ -57,6 +68,9 @@ export class Renderer {
     this.cloudCtx = this.cloud.getContext('2d');
     this.sprites = makeSprites(makeCanvas);
     this.words = new Map();
+    this.warmed = 0;                     // words painted ahead of time
+    this.wells = [];                     // openings in the floor
+    this.cloudBox = null;                // the part of the cloud canvas that is in use
   }
 
   resize(w, h, dpr = 1) {
@@ -72,7 +86,7 @@ export class Renderer {
     this.layer.height = this.canvas.height;
     const g = this.layer.getContext('2d');
     this._stageSpace(g);
-    paintArena(g);
+    this.wells = paintArena(g);
   }
 
   // After a change of skin: paint everything that was painted in advance again.
@@ -80,6 +94,7 @@ export class Renderer {
     skinContext(this.ctx);
     this.sprites = makeSprites(this.makeCanvas);
     this.words.clear();
+    this.warmed = 0;
     this.resize(this.w, this.h, this.dpr);
   }
 
@@ -119,14 +134,16 @@ export class Renderer {
 
   _text(text, x, y, size, color, life = 0.85) {
     const half = Math.max(120, text.length * size * 0.33); // keep the whole word on the field
-    this._add({ type: 'text', text, x: clamp(x, half, W - half), y: clamp(y, TOP_BAR + 90, H - 70), size, color, life });
+    const word = RESULTS.some(([t, c]) => t === text && c === color); // the others (+933) change all the time: not worth painting ahead
+    this._add({ type: 'text', text, x: clamp(x, half, W - half), y: clamp(y, TOP_BAR + 90, H - 70), size, color, life, word });
   }
 
+  // Sparks fly up from the floor (z is their height), fall back, bounce once and go out.
   _sparks(x, y, n, colors, power = 1) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * TAU;
-      const v = (180 + Math.random() * 720) * power;
-      this._add({ type: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: colors[i % colors.length], life: 0.25 + Math.random() * 0.4, w: 3 + Math.random() * 4 });
+      const v = (120 + Math.random() * 460) * power;
+      this._add({ type: 'spark', x, y, z: 12, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: (260 + Math.random() * 640) * power, color: colors[i % colors.length], life: 0.45 + Math.random() * 0.4, w: 3 + Math.random() * 4 });
     }
   }
 
@@ -143,9 +160,9 @@ export class Renderer {
   _onShot(s) {
     this.kick = 1;
     const from = { x: W / 2, y: H + 120 };
-    this._add({ type: 'tracer', x: s.x, y: s.y, a: Math.atan2(s.y - from.y, s.x - from.x), len: Math.min(460, Math.hypot(s.x - from.x, s.y - from.y)), life: 0.12 });
+    this._add({ type: 'tracer', x: s.x, y: s.y, a: Math.atan2(s.y - from.y, s.x - from.x), len: Math.min(400, Math.hypot(s.x - from.x, s.y - from.y)), life: 0.12 });
     this._add({ type: 'flash', x: s.x, y: s.y, rot: Math.random() * TAU, life: 0.09 });
-    this._add({ type: 'shell', x: s.x + 24, y: s.y + 6, vx: 260 + Math.random() * 160, vy: -330 - Math.random() * 120, g: 1900, rot: Math.random() * 6, spin: 16 + Math.random() * 10, life: 0.5 });
+    this._add({ type: 'shell', x: s.x + 24, y: s.y + 26, z: 20, vx: 220 + Math.random() * 140, vy: 40 + Math.random() * 60, vz: 420 + Math.random() * 160, rot: Math.random() * 6, spin: 16 + Math.random() * 10, life: 0.7 });
     if (s.band !== 'early' && s.band !== 'bait') return; // the reveal shows the rest
     this._text(s.label, W / 2, 300, s.band === 'bait' ? 190 : 150, s.band === 'bait' ? BAND_COLOR.bait : RED, 1.3);
     if (s.decoy) {
@@ -186,15 +203,24 @@ export class Renderer {
     const k = (this.shake / SHAKE_T) * SHAKE_PX;
     this.sx = k ? (Math.random() * 2 - 1) * k * 0.7 : 0;
     this.sy = (k ? (Math.random() * 2 - 1) * k * 0.7 : 0) - (this.reduced ? 0 : this.kick * KICK_PX);
+    if (app.mode === 'attract') this._warmWord();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.drawImage(this.layer, 0, 0);
+    this._stageSpace(ctx);
+    this._drawWells();
     this._stageSpace(ctx, this.sx, this.sy);
-    this._drawLight(dt);
-
     const demo = app.mode === 'attract';
     const s = demo ? app.demo : app.session;
-    if (app.mode === 'card' || !s) return;
+    this._moveLight(dt);
+    if (app.mode === 'card' || !s) {
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      ctx.globalCompositeOperation = 'lighter';
+      this._beams(ctx);
+      ctx.restore();
+      return;
+    }
     const ghost = s.phase === 'demo' ? s.demo : null;
     const cursor = demo ? app.demoBot.cursor : ghost ? ghost.cursor : this.pointer;
     if (demo) this.pointer = { ...cursor };
@@ -222,7 +248,10 @@ export class Renderer {
     if (demo && s.phase !== 'intro') {                          // push the footage back so the title and buttons read first
       ctx.fillStyle = 'rgba(4,9,26,0.3)';
       ctx.fillRect(-W, -H, W * 3, H * 3);
-    } else if (!demo) {
+    }
+    if (demo) {
+      this._word('LAST SEEN', W / 2, 154, 246, WHITE);
+    } else {
       this._stageSpace(ctx);
       this._drawHud(s, dt);
     }
@@ -230,22 +259,46 @@ export class Renderer {
     if (cursor) this._drawCrosshair(cursor.x, cursor.y, s.phase === 'intro' ? 0.5 : 1);
   }
 
-  // Slow light sweeps over the floor, and a little dust in them.
-  _drawLight(dt) {
+  // The lower deck, seen through the openings in the floor. It slides slowly and less than the floor would: that is the depth.
+  _drawWells() {
     const ctx = this.ctx;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.5;
+    const t = this.reduced ? 0 : this.clock;
+    const dx = t * 9, dy = Math.sin(t * 0.11) * 60 + 60;
+    const { deck, grate } = this.sprites;
+    const mx = this.ox / this.scale, my = this.oy / this.scale; // on odd-shaped screens the floor goes past the stage
+    for (const w of this.wells) {
+      if (w.x + WELL < -mx || w.x > W + mx || w.y + WELL < -my || w.y > H + my) continue;
+      ctx.globalAlpha = w.alpha;
+      ctx.drawImage(deck, (w.x * 0.6 + 2 * DECK + dx) % DECK, (w.y * 0.6 + 2 * DECK + dy) % DECK, WELL, WELL, w.x, w.y, WELL, WELL);
+      ctx.drawImage(grate, w.x, w.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Paints the next big word; the floor goes over the tiny copy that makes the browser really do it now.
+  _warmWord() {
+    if (this.warmed >= WORDS.length) return;
+    const [text, color, px] = WORDS[this.warmed++];
+    this.ctx.drawImage(this._painted(text, color, px).canvas, 0, 0, 2, 2);
+  }
+
+  // Slow light sweeps through the hall. While a run is on they go into the small bloom picture, which is added to the
+  // whole screen anyway: drawing them there costs next to nothing.
+  _beams(g) {
     for (let i = 0; i < 2; i++) {
       const u = (this.clock * 0.045 + i * 0.5) % 1;
       const x = -500 + u * (W + 1000);
-      ctx.save();
-      ctx.translate(x, H * (i ? 0.7 : 0.35));
-      ctx.rotate(0.45);
-      ctx.drawImage(this.sprites.beam, -260, -900, 520, 1800);
-      ctx.restore();
+      g.save();
+      g.translate(x, H * (i ? 0.7 : 0.35));
+      g.rotate(0.45);
+      g.drawImage(this.sprites.beam, -260, -900, 520, 1800);
+      g.restore();
     }
-    ctx.restore();
+  }
+
+  // Dust in the light.
+  _moveLight(dt) {
+    const ctx = this.ctx;
     ctx.fillStyle = 'rgba(155,228,255,0.2)';
     for (const m of this.motes) {
       m.y -= m.v * dt;
@@ -272,6 +325,12 @@ export class Renderer {
     mix.g.globalCompositeOperation = 'lighter';
     mix.g.globalAlpha = 1;
     mix.g.drawImage(c.c, 0, 0, mix.w, mix.h);
+    const kx = mix.w / this.w, ky = mix.h / this.h;
+    mix.g.save();
+    mix.g.setTransform(this.scale * kx, 0, 0, this.scale * ky, this.ox * kx, this.oy * ky);
+    mix.g.globalAlpha = 0.5 / BLOOM;
+    this._beams(mix.g);
+    mix.g.restore();
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'lighter';
@@ -289,7 +348,8 @@ export class Renderer {
     ctx.restore();
   }
 
-  _type(text, x, y, size, color, alpha = 1, align = 'center') {
+  // depth: how far the letters stand out, for text that changes too often to be painted ahead like a word.
+  _type(text, x, y, size, color, alpha = 1, align = 'center', depth = 0) {
     const ctx = this.ctx;
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -300,17 +360,26 @@ export class Renderer {
     ctx.lineWidth = Math.max(6, size * 0.12);
     ctx.strokeStyle = 'rgba(3,7,20,0.85)';
     ctx.strokeText(text, x, y);
+    if (depth) {
+      ctx.strokeText(text, x + depth * 0.75, y + depth);
+      ctx.fillStyle = '#0E5C92';
+      for (let i = depth; i > 0; i -= 2) ctx.fillText(text, x + i * 0.75, y + i);
+    }
     ctx.fillStyle = color;
     ctx.fillText(text, x, y);
     ctx.restore();
   }
 
-  // Extruded 3D word from the sprite cache (a small fixed set of words, so the cache cannot grow).
-  _word(text, x, y, size, color, alpha = 1) {
+  _painted(text, color, px) {
     const key = text + color;
-    if (!this.words.has(key)) this.words.set(key, paintWord(this.makeCanvas, text, color));
-    const { canvas, px } = this.words.get(key);
-    const k = (size * this.small) / px;
+    if (!this.words.has(key)) this.words.set(key, paintWord(this.makeCanvas, text, color, px));
+    return this.words.get(key);
+  }
+
+  // Extruded 3D word from the sprite cache (a small fixed set of words, so the cache cannot grow).
+  _word(text, x, y, size, color, alpha = 1, paintPx = WORD_PX) {
+    const { canvas, px } = this._painted(text, color, paintPx);
+    const k = size / px;
     const ctx = this.ctx;
     ctx.save();
     ctx.globalAlpha = clamp01(alpha);
@@ -319,18 +388,18 @@ export class Renderer {
   }
 
   // A countdown number: punches in with a bounce and a ring pulse. u = 0..1 through its beat.
-  _number(text, u, len, color = WHITE, fade = 0.5, y = H * 0.55, k = 1) {
+  _number(text, u, len, x, y, k) {
     const ctx = this.ctx;
     const t = u * len;
     ctx.save();
     ctx.globalAlpha = clamp01(1 - u * 1.4) * 0.8;
-    ctx.strokeStyle = color === WHITE ? SKY : ORANGE;
+    ctx.strokeStyle = SKY;
     ctx.lineWidth = 16 * (1 - u);
     ctx.beginPath();
-    ctx.arc(W / 2, y, (200 + 230 * easeOut(u)) * this.small * k, 0, TAU);
+    ctx.arc(x, y, (190 + 130 * easeOut(u)) * k, 0, TAU);
     ctx.stroke();
     ctx.restore();
-    this._word(text, W / 2, y, 440 * k * (this.reduced ? 1 : 1.7 - 0.7 * pop(t / 0.16)), color, clamp01(t / 0.05) * (1 - fade * u));
+    this._word(text, x, y, 440 * k * (this.reduced ? 1 : 1.7 - 0.7 * pop(t / 0.16)), WHITE, clamp01(t / 0.05) * (1 - 0.5 * u));
   }
 
   _figure(x, y, angle, scale, opts) {
@@ -348,16 +417,26 @@ export class Renderer {
       u: Math.cos(th) * d * a * 0.88, v: Math.sin(th) * d * b * 0.84, size, orbit, d,
       rot: rng.range(-0.3, 0.3), rock: rng.range(0.05, 0.16), phase: rng.range(0, TAU), speed: rng.range(0.4, 1), img: rng.int(0, 2),
     });
-    const puffs = [];
+    const body = [];
     for (let i = 0; i < n; i++) {
       const d = Math.sqrt((i + 0.5) / n);
-      puffs.push(make(d, i * 2.39996 + rng.range(-0.2, 0.2), rng.range(280, 380) * (1.1 - 0.3 * d), rng.range(10, 28)));
+      body.push(make(d, i * 2.39996 + rng.range(-0.2, 0.2), rng.range(280, 380) * (1.1 - 0.3 * d), rng.range(10, 28)));
     }
-    puffs.sort((p, q) => q.d - p.d);     // the rim goes down first, the bright core on top
+    body.sort((p, q) => q.d - p.d);      // the rim goes down first
     // thin wisps that drift along the edge
-    const wisps = Array.from({ length: 12 }, (_, i) => make(rng.range(1, 1.12), (i / 12) * TAU, rng.range(190, 270), rng.range(26, 48)));
-    this.smoke = { read, puffs, wisps, born: this.clock };
+    const haze = Array.from({ length: 12 }, (_, i) => make(rng.range(1, 1.12), (i / 12) * TAU, rng.range(190, 270), rng.range(26, 48)));
+    // bright tufts on top, on the side of the light
+    const light = Math.atan2(-0.77, -0.64) - read.smoke.rot;
+    const crest = Array.from({ length: 11 }, (_, i) => make(rng.range(0.3, 0.86), light + rng.range(-1.5, 1.5), rng.range(130, 215), rng.range(6, 14)));
+    this.smoke = { read, body, haze, crest, born: this.clock, painted: -9 };
     return this.smoke;
+  }
+
+  // The place for 3-2-1 and SHOOT NOW! in this read; found once.
+  _spot(d) {
+    const cloud = this._puffs(d.read);
+    if (cloud.spot === undefined) cloud.spot = calloutSpot(d.read, d.tm, this.small < 1 ? TITLE_AREA : d.cards ? PLAY_AREA : DEMO_AREA);
+    return cloud.spot;
   }
 
   _drawCloud(read, burst, from) {
@@ -371,20 +450,36 @@ export class Renderer {
     if (fade <= 0.01) return;
     const push = burst === null ? 0 : easeOut(burst / 0.55);
 
-    ctx.save();                          // shadow on the floor
-    ctx.globalAlpha = 0.7 * fade;
-    ctx.translate(smoke.x + 26, smoke.y + 38);
-    ctx.rotate(smoke.rot);
-    ctx.drawImage(this.sprites.shadow, -smoke.a * 1.45, -smoke.b * 1.55, smoke.a * 2.9, smoke.b * 3.1);
-    ctx.restore();
+    // The cloud moves slowly, so on a fast screen it is painted every few frames and copied in between.
+    const show = () => { const b = this.cloudBox; ctx.drawImage(this.cloud, b.x, b.y, b.w, b.h, CLOUD.x + b.x / CLOUD.k, CLOUD.y + b.y / CLOUD.k, b.w / CLOUD.k, b.h / CLOUD.k); };
+    if (burst === null && age > 0.45 && this.clock >= cloud.painted && this.clock - cloud.painted < CLOUD_EVERY) { show(); return; }
+    cloud.painted = this.clock;
 
     const g = this.cloudCtx;
+    const K = CLOUD.k;
+    // Only the part of the canvas with smoke in it is cleared and copied. Bursting smoke flies everywhere.
+    const last = this.cloudBox;
+    let box = { x: 0, y: 0, w: this.cloud.width, h: this.cloud.height };
+    if (!push) {
+      const ha = Math.max(smoke.a * 0.95 + 230, smoke.a * 1.45 + 72), hb = Math.max(smoke.b * 0.95 + 230, smoke.b * 1.5 + 72);
+      const ex = Math.hypot(ha * c, hb * s), ey = Math.hypot(ha * s, hb * c);
+      const x0 = Math.max(0, Math.floor((smoke.x - ex - CLOUD.x) * K)), y0 = Math.max(0, Math.floor((smoke.y - ey - CLOUD.y) * K));
+      box = { x: x0, y: y0, w: Math.min(box.w, Math.ceil((smoke.x + ex - CLOUD.x) * K)) - x0, h: Math.min(box.h, Math.ceil((smoke.y + ey - CLOUD.y) * K)) - y0 };
+    }
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, this.cloud.width, this.cloud.height);
-    const put = (p, img, size, alpha, dx, dy) => {
+    if (last) g.clearRect(last.x, last.y, last.w, last.h);
+    this.cloudBox = box;
+
+    let driftX = 0, driftY = 0;
+    const layer = ([speed, far], phase) => { // one depth of the cloud
+      const o = this.reduced ? 0 : this.clock * speed + phase + smoke.seed % 7;
+      driftX = this.reduced ? 0 : Math.cos(o) * far;
+      driftY = this.reduced ? 0 : Math.sin(o * 0.8) * far * 0.6;
+    };
+    const put = (p, img, size, alpha, dx = 0, dy = 0) => {
       const o = this.clock * p.speed + p.phase;
-      let x = smoke.x + (p.u * c - p.v * s) * grow + Math.cos(o) * p.orbit;
-      let y = smoke.y + (p.u * s + p.v * c) * grow + Math.sin(o * 0.9) * p.orbit;
+      let x = smoke.x + (p.u * c - p.v * s) * grow + Math.cos(o) * p.orbit + driftX;
+      let y = smoke.y + (p.u * s + p.v * c) * grow + Math.sin(o * 0.9) * p.orbit + driftY;
       if (push) {
         const ex = x - from.x, ey = y - from.y;
         const m = Math.hypot(ex, ey) || 1;
@@ -394,16 +489,37 @@ export class Renderer {
       }
       size *= 1 + push * 0.55;
       const a = p.rot + Math.sin(o * 0.7) * p.rock; // rocks instead of spinning, so the light stays on one side
-      const cos = Math.cos(a) * CLOUD.k, sin = Math.sin(a) * CLOUD.k;
+      const cos = Math.cos(a) * K, sin = Math.sin(a) * K;
       g.globalAlpha = alpha * fade;
-      g.setTransform(cos, sin, -sin, cos, (x + dx - CLOUD.x) * CLOUD.k, (y + dy - CLOUD.y) * CLOUD.k);
+      g.setTransform(cos, sin, -sin, cos, (x + dx - CLOUD.x) * K, (y + dy - CLOUD.y) * K);
       g.drawImage(img, -size / 2, -size / 2, size, size);
     };
-    for (const p of cloud.wisps) put(p, this.sprites.puffs[p.img], p.size, 0.3, 0, 0);
-    for (let i = 0; i < cloud.puffs.length; i += 3) put(cloud.puffs[i], this.sprites.base, cloud.puffs[i].size * 1.25, 1, 12, 16);
-    for (const p of cloud.puffs) put(p, this.sprites.puffs[p.img], p.size, 0.78, 0, 0);
-    if (skinName() === 'debug') cloud.puffs.forEach((p, i) => { if (i % 2) put(p, this.sprites.code[i % this.sprites.code.length], 170, 0.42, 0, 0); });
-    ctx.drawImage(this.cloud, CLOUD.x, CLOUD.y, CLOUD.w, CLOUD.h);
+    // Light and shade over everything drawn so far, and only there. past: how far it reaches over the edge.
+    const tint = (img, alpha, dx, dy, k, past) => {
+      const ha = (smoke.a * k + past) * grow, hb = (smoke.b * k + past) * grow;
+      g.globalAlpha = alpha * fade * (1 - push);
+      g.setTransform(c * K, s * K, -s * K, c * K, (smoke.x + dx - CLOUD.x) * K, (smoke.y + dy - CLOUD.y) * K);
+      g.drawImage(img, -ha, -hb, ha * 2, hb * 2);
+    };
+    layer(DRIFT.haze, 0);
+    for (const p of cloud.haze) put(p, this.sprites.puffs[p.img], p.size, 0.3);
+    layer(DRIFT.deep, 2);
+    for (let i = 0; i < cloud.body.length; i += 3) put(cloud.body[i], this.sprites.base, cloud.body[i].size * 1.25, 1, 12, 16);
+    layer(DRIFT.body, 4);
+    for (const p of cloud.body) put(p, this.sprites.puffs[p.img], p.size, 0.78);
+    g.globalCompositeOperation = 'source-atop';
+    tint(this.sprites.core, 0.75, 34, 46, 0.92, 40);
+    tint(this.sprites.rim, 0.55, 46, 58, 0.86, 190);
+    g.globalCompositeOperation = 'source-over';
+    layer(DRIFT.crest, 1);
+    for (const p of cloud.crest) put(p, this.sprites.crest, p.size, 0.5, -10, -14);
+    if (skinName() === 'debug') cloud.body.forEach((p, i) => { if (i % 2) put(p, this.sprites.code[i % this.sprites.code.length], 170, 0.42); });
+    g.globalCompositeOperation = 'destination-over'; // under it all: a soft shadow on the floor, thrown away from the light
+    g.globalAlpha = 0.8 * fade;
+    g.setTransform(c * K, s * K, -s * K, c * K, (smoke.x + 44 - CLOUD.x) * K, (smoke.y + 56 - CLOUD.y) * K);
+    g.drawImage(this.sprites.shadow, -smoke.a * 1.45, -smoke.b * 1.5, smoke.a * 2.9, smoke.b * 3);
+    g.globalCompositeOperation = 'source-over';
+    show();
   }
 
   _drawSmoke(d, live) {
@@ -439,11 +555,13 @@ export class Renderer {
     if (revealed) this._truth(d, o, e, burst);
 
     if (!live) return;
+    const spot = this._spot(d);
+    if (!spot) return;
     if (d.phase === 'count') {
       const t = (d.rt - tm.count) / tm.beat;
       const n = 3 - Math.floor(t);
-      // At the top, where SHOOT NOW! appears: off the smoke, the ripples and the decoy. (The attract title is there.)
-      if (n >= 1 && !d.early) this._number(String(n), t - Math.floor(t), tm.beat, WHITE, 0.5, ...(this.small < 1 ? [] : [262, 0.55]));
+      // Where SHOOT NOW! will appear, so the eyes are already there.
+      if (n >= 1 && !d.early) this._number(String(n), t - Math.floor(t), tm.beat, spot.x, spot.y, (0.55 * spot.size * spot.lines ** 0.4) / 205);
     } else if (d.phase === 'now') {
       const u = d.rt - tm.now;
       ctx.save();
@@ -453,7 +571,9 @@ export class Renderer {
       ctx.strokeRect(0, TOP_BAR, W, H - TOP_BAR);
       ctx.restore();
       const flash = 1 - 0.35 * clamp01(Math.sin(u * 40));
-      this._word('SHOOT NOW!', W / 2, this.small < 1 ? 540 : 260, 205 * (0.7 + 0.3 * pop(u / 0.14)), AMBER, flash);
+      const size = spot.size * (0.7 + 0.3 * pop(u / 0.14));
+      if (spot.lines === 1) this._word('SHOOT NOW!', spot.x, spot.y, size, AMBER, flash);
+      else { this._word('SHOOT', spot.x, spot.y - size * 0.44, size, AMBER, flash); this._word('NOW!', spot.x, spot.y + size * 0.44, size, AMBER, flash); }
     }
   }
 
@@ -588,7 +708,7 @@ export class Renderer {
     const a = spots[n % 3], b = spots[(n + 1) % 3];
     const u = this.reduced ? 0 : easeOut(clamp01((beat - 0.9) / 0.5));
     const cx = a[0] + (b[0] - a[0]) * u, cy = a[1] + (b[1] - a[1]) * u;
-    this._word('?', cx, cy, 210, AMBER, alpha * (0.75 + 0.25 * Math.cos(t * 5)));
+    this._word('?', cx, cy, 126, AMBER, alpha * (0.75 + 0.25 * Math.cos(t * 5)));
     ctx.save();                           // a big crosshair around the question
     ctx.lineCap = 'butt';
     for (const [w, extra, color] of [[30, 6, 'rgba(3,7,20,0.85)'], [18, 0, WHITE]]) {
@@ -712,31 +832,44 @@ export class Renderer {
       this.fx[n++] = f;
       if (f.delay > 0) continue;
       const u = f.t / f.life;
-      if (f.vx !== undefined) {
-        if (f.g) f.vy += f.g * dt; else { f.vx *= 1 - 4 * dt; f.vy *= 1 - 4 * dt; }
-        f.x += f.vx * dt; f.y += f.vy * dt;
+      if (f.vz !== undefined) {
+        f.vz -= GRAVITY * dt;
+        f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt;
+        if (f.z < 0) { f.z = 0; f.vz *= -0.4; f.vx *= 0.5; f.vy *= 0.5; } // back on the floor
       }
       if (f.type === 'text') {
         if (demo && f.y < 470) continue; // the attract title lives up there
-        this._type(f.text, f.x, f.y - 46 * easeOut(u), f.size * this.small * (0.6 + 0.4 * pop(f.t / 0.14)), f.color, clamp01((1 - u) * 2.5));
+        const y = f.y - 46 * easeOut(u), size = f.size * this.small * (0.6 + 0.4 * pop(f.t / 0.14)), alpha = clamp01((1 - u) * 2.5);
+        if (f.word) this._word(f.text, f.x, y, size, f.color, alpha, RESULT_PX);
+        else this._type(f.text, f.x, y, size, f.color, alpha, 'center', 6);
         continue;
       }
       if (f.type === 'glow') { this._glow(f.sprite, f.x, f.y, f.size, 1 - u); continue; }
       ctx.save();
       ctx.globalAlpha = 1 - u;
       if (f.type === 'spark') {
+        ctx.fillStyle = 'rgba(2,5,16,0.55)'; // its shadow on the floor moves away as it rises
+        ctx.fillRect(f.x + f.z * 0.4 - f.w, f.y + f.z * 0.3 - f.w / 2, f.w * 2, f.w);
+        ctx.globalAlpha = 1 - u * u;
         ctx.strokeStyle = f.color;
         ctx.lineWidth = f.w;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(f.x, f.y);
-        ctx.lineTo(f.x - f.vx * 0.035, f.y - f.vy * 0.035);
+        ctx.moveTo(f.x, f.y - f.z);
+        ctx.lineTo(f.x - f.vx * 0.028, f.y - f.z - (f.vy - f.vz) * 0.028);
         ctx.stroke();
       } else if (f.type === 'shell') {    // the empty case
-        ctx.translate(f.x, f.y);
+        ctx.globalAlpha = clamp01((1 - u) * 3);
+        ctx.fillStyle = 'rgba(2,5,16,0.55)';
+        ctx.fillRect(f.x + f.z * 0.4 - 10, f.y + f.z * 0.3 - 3, 20, 7);
+        ctx.translate(f.x, f.y - f.z);
         ctx.rotate(f.rot + f.spin * f.t);
         ctx.fillStyle = AMBER;
         ctx.fillRect(-11, -4, 22, 8);
+        ctx.fillStyle = '#FFF3DC';
+        ctx.fillRect(-11, -3, 22, 2);
         ctx.fillStyle = '#C9520B';
+        ctx.fillRect(-11, 1.5, 22, 2.5);
         ctx.fillRect(-11, -4, 5, 8);
       } else if (f.type === 'hitmark') {
         const r0 = 20 + 14 * easeOut(u), r1 = r0 + 26;
@@ -749,29 +882,46 @@ export class Renderer {
           ctx.stroke();
         }
       } else if (f.type === 'ring') {
+        const r = f.r0 + (f.r1 - f.r0) * easeOut(u), lw = Math.max(1, f.w * (1 - u));
+        if (f.w >= 10) {                 // a wave that stands up from the floor: shadow, body, lit edge
+          ctx.strokeStyle = 'rgba(2,5,16,0.5)';
+          ctx.lineWidth = lw * 1.3;
+          ctx.beginPath(); ctx.arc(f.x + lw * 0.7, f.y + lw, r, 0, TAU); ctx.stroke();
+        }
         ctx.strokeStyle = f.color;
-        ctx.lineWidth = Math.max(1, f.w * (1 - u));
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r0 + (f.r1 - f.r0) * easeOut(u), 0, TAU);
-        ctx.stroke();
+        ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.stroke();
+        if (f.w >= 10) {
+          ctx.strokeStyle = WHITE;
+          ctx.lineWidth = lw * 0.35;
+          ctx.beginPath(); ctx.arc(f.x, f.y, r + lw * 0.25, 2.5, 5.4); ctx.stroke();
+          ctx.strokeStyle = 'rgba(8,24,60,0.5)';
+          ctx.beginPath(); ctx.arc(f.x, f.y, r + lw * 0.3, -0.7, 2.2); ctx.stroke();
+        }
       } else if (f.type === 'puff') {
         const size = f.size * (0.6 + 0.7 * easeOut(u));
         ctx.globalAlpha = 0.4 * (1 - u);
         ctx.drawImage(this.sprites.puffs[0], f.x - size / 2, f.y - size / 2 - 30 * u, size, size);
       } else if (f.type === 'tracer') {
         const c = Math.cos(f.a), s = Math.sin(f.a);
-        const tail = f.len * (1 - u);
-        ctx.globalAlpha = 1;
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.lineCap = 'round';
-        for (const [w, color] of [[18, 'rgba(0,174,239,0.35)'], [5, 'rgba(220,245,255,0.95)']]) {
-          ctx.lineWidth = w;
-          ctx.strokeStyle = color;
+        const tail = f.len * (1 - u), head = tail * 0.1;
+        // A bolt that comes from the player: wide where it is near, thin where it lands. dx, dy: off to one side.
+        const bolt = (near, far, color, dx = 0, dy = 0) => {
+          ctx.fillStyle = color;
           ctx.beginPath();
-          ctx.moveTo(f.x - c * tail, f.y - s * tail);
-          ctx.lineTo(f.x - c * tail * 0.15, f.y - s * tail * 0.15);
-          ctx.stroke();
-        }
+          ctx.moveTo(f.x - c * tail - s * near + dx, f.y - s * tail + c * near + dy);
+          ctx.lineTo(f.x - c * head - s * far, f.y - s * head + c * far);
+          ctx.lineTo(f.x - c * head + s * far, f.y - s * head - c * far);
+          ctx.lineTo(f.x - c * tail + s * near + dx, f.y - s * tail - c * near + dy);
+          ctx.closePath();
+          ctx.fill();
+        };
+        ctx.globalAlpha = 1;
+        bolt(13, 3, 'rgba(2,5,16,0.5)', 46, 40);  // its shadow meets it where it lands
+        bolt(19, 5, 'rgba(0,174,239,0.35)');
+        bolt(12, 3.5, '#0E77B8');
+        bolt(8, 2.5, '#7FD8FF', -2, -3);
+        bolt(3.5, 1.5, WHITE, -4, -5);
       } else {                           // muzzle flash
         ctx.globalCompositeOperation = 'lighter';
         ctx.translate(f.x, f.y);

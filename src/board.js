@@ -29,7 +29,7 @@ export function newLeader(before, after) {
   return level ? { level, entry: after[level] } : null;
 }
 
-export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now() }) {
+export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now(), debug = false }) {
   const $ = (id) => doc.getElementById(id);
   doc.title = 'LAST SEEN BOARD';          // start-booth finds the window by this name
   doc.body.dataset.mode = 'board';
@@ -105,7 +105,7 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
   });
   const id = win.setInterval(poll, POLL_MS);
   poll();
-  win.__lastSeenBoard = { state: st, refresh: poll };
+  if (debug) win.__lastSeenBoard = { state: st, refresh: poll };
   return function stop() {
     win.clearInterval(id);
     off();

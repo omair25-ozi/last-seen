@@ -63,12 +63,10 @@ export function createAudio({ context = null } = {}) {
     noiseBuf = noiseBuffer(1, 1, () => 1);
   }
 
-  // Must be called from a click or key press: browsers keep audio off until then.
-  function ensure() {
-    if (ctx) {
-      if (ctx.state === 'suspended' && !context) ctx.resume().catch(() => {});
-      return true;
-    }
+  // Builds everything without making a sound. This is the slow part (0.2 s), so it runs on the first mouse move over
+  // the title screen, where nobody notices, and not on a shot.
+  function warm() {
+    if (ctx) return true;
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!context && !AC) return false;
     try {
@@ -78,6 +76,13 @@ export function createAudio({ context = null } = {}) {
       ctx = null;
       return false;
     }
+    return true;
+  }
+
+  // Must be called from a click or key press: browsers keep audio off until then.
+  function ensure() {
+    if (!warm()) return false;
+    if (ctx.state === 'suspended' && !context) ctx.resume().catch(() => {});
     return true;
   }
 
@@ -303,6 +308,7 @@ export function createAudio({ context = null } = {}) {
   }
 
   return {
+    warm,
     ensure,
     sfx(name, opts) {
       if (!SFX[name] || !ctx || (ctx.state !== 'running' && !context)) return;

@@ -14,7 +14,7 @@ export function attachInput({ win, doc, canvas, renderer, app, audio, ui }) {
     renderer.pointer = p;
   };
   const onMove = (ev) => {
-    if (app.mode === 'attract') return;
+    if (app.mode === 'attract') { audio.warm(); return; }
     renderer.pointer = toStage(ev);
     app.moved();
   };

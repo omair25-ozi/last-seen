@@ -44,7 +44,8 @@ Each level has its own leaderboard, and the card carries a level badge.
 
 **The card**
 
-- The **truth replay**: all nine hidden paths and all nine shots, landing one after another in three seconds. A click skips it.
+- The **truth replay**, three seconds long: the first eight reads land one after another as faint dots where the enemy was, then your
+  last read in full, with its hidden path and your shot. A click skips it.
 - **TIMING**: average time off the beat over all shots, for example "38 ms early". **READ**: average distance from the enemy over the
   shots that were on time, for example "SHARP 41 px". **SCORE**, and BAITED if it happened.
 - One title with the reason in your own numbers. The first rule that fits wins:
@@ -155,6 +156,7 @@ npm run package                 # release/web/index.html and release/last-seen-w
 | `src/leaderboard.js` | Local leaderboard, day stats, bad-word filter, storage caps, optional pro benchmark |
 | `src/sync.js`, `src/board.js` | Messages between windows; the second screen |
 | `src/render.js`, `src/art.js`, `src/cardfx.js` | Scenes and effects; the painted art; confetti on the card |
+| `src/callout.js` | Finds the place for 3-2-1 and SHOOT NOW! where they do not cover the smoke |
 | `src/audio.js`, `src/music.js` | WebAudio sounds and mixer; the music loop |
 | `src/operator-hooks.js` | What booth staff can trigger, and the keyboard shortcuts |
 | `src/recorder.js` | Clip recorder |
