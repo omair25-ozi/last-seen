@@ -11,7 +11,7 @@ const HTML_GAP = 80;                     // ms between pictures of the HTML whil
 
 export function clipName(d = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
-  return `scouted-clip-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.webm`;
+  return `last-seen-clip-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.webm`;
 }
 
 export function download(doc, blob, name) {
@@ -96,7 +96,13 @@ export function createRecorder({ win = globalThis, doc = null, renderer = null, 
     if (!node) return;
     const picture = html.get(node, node.id === 'board', now);
     if (picture) g.drawImage(picture, 0, 0);
-    if (node.id === 'card' && !$('cardfx').hidden) g.drawImage($('cardfx'), 0, 0, W, H);
+    if (node.id !== 'card') return;
+    const replay = $('replay');            // a copied canvas is empty, so the two on the card are painted by hand
+    if (replay) {
+      const s = $('stage').getBoundingClientRect(), r = replay.getBoundingClientRect(), k = s.width / W;
+      g.drawImage(replay, (r.left - s.left) / k, (r.top - s.top) / k, r.width / k, r.height / k);
+    }
+    if (!$('cardfx').hidden) g.drawImage($('cardfx'), 0, 0, W, H);
   }
 
   // While recording, a fast screen draws 60 frames a second instead of 144: the clip cannot use more, and the

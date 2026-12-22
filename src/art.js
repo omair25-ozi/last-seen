@@ -1,5 +1,4 @@
-// The art, all painted in code: soft sprites, the arena floor, the HOLD wall, the characters and the
-// 3D words. Anything expensive is painted once into an offscreen canvas and then only copied.
+// The art, all painted in code: soft sprites, the arena floor, the characters and the 3D words. Anything expensive is painted once into an offscreen canvas and then only copied.
 import { W, H, TOP_BAR } from './config.js';
 import { createRng } from './rng.js';
 
@@ -11,7 +10,8 @@ export const AMBER = '#FFC37A';
 export const RED = '#FF4D5E';
 export const WHITE = '#FFFFFF';
 export const TAU = Math.PI * 2;
-export const WALL_X = 1090;              // HOLD: the corner the enemy peeks from
+// One colour per result, for the marks in the replay, the HUD and the big words.
+export const BAND_COLOR = { head: AMBER, hit: '#7BE3B0', close: ICE, miss: '#8FA3C8', early: RED, bait: '#FF5FD2', late: '#8FA3C8' };
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const clamp01 = (v) => clamp(v, 0, 1);
@@ -155,54 +155,6 @@ export function paintArena(g) {
   v.addColorStop(1, 'rgba(3,7,20,0.86)');
   g.fillStyle = v;
   g.fillRect(x0, y0, x1 - x0, y1 - y0);
-}
-
-// The HOLD wall: a raised slab with a bevelled, lit edge and a shadow on the floor in front of it.
-export function paintWall(g) {
-  const right = W + 960;
-  const cast = g.createLinearGradient(WALL_X - 90, 0, WALL_X, 0);
-  cast.addColorStop(0, 'rgba(0,2,12,0)');
-  cast.addColorStop(1, 'rgba(0,2,12,0.6)');
-  g.fillStyle = cast;
-  g.fillRect(WALL_X - 90, -960, 90, H + 1920);
-  const wall = g.createLinearGradient(WALL_X, 0, W, H);
-  wall.addColorStop(0, '#1C3D76');
-  wall.addColorStop(0.3, '#122A57');
-  wall.addColorStop(1, '#0A1838');
-  g.fillStyle = wall;
-  g.fillRect(WALL_X, -960, right - WALL_X, H + 1920);
-  const bevel = g.createLinearGradient(WALL_X, 0, WALL_X + 34, 0);
-  bevel.addColorStop(0, '#CFF2FF');
-  bevel.addColorStop(0.16, '#58C6F2');
-  bevel.addColorStop(0.3, '#2A6FB0');
-  bevel.addColorStop(1, '#17386C');
-  g.fillStyle = bevel;
-  g.fillRect(WALL_X, -960, 34, H + 1920);
-  g.fillStyle = 'rgba(0,2,14,0.55)';
-  g.fillRect(WALL_X + 34, -960, 5, H + 1920);
-  const px = WALL_X + 78, pw = W - 40 - px;
-  for (let i = 0; i < 3; i++) {                // sunk panels
-    const y = TOP_BAR + 36 + i * 316, h = 280;
-    const p = g.createLinearGradient(px, y, px + pw, y + h);
-    p.addColorStop(0, '#0B1A3B');
-    p.addColorStop(1, '#102750');
-    g.fillStyle = p;
-    g.fillRect(px, y, pw, h);
-    g.save();
-    g.beginPath(); g.rect(px, y, pw, h); g.clip();
-    g.strokeStyle = 'rgba(0,174,239,0.06)';
-    g.lineWidth = 20;
-    g.beginPath();
-    for (let x = px - 200; x < px + pw + 300; x += 84) { g.moveTo(x + 150, y); g.lineTo(x, y + h); }
-    g.stroke();
-    g.restore();
-    g.fillStyle = 'rgba(0,2,14,0.65)';
-    g.fillRect(px, y, pw, 6); g.fillRect(px, y, 6, h);
-    g.fillStyle = 'rgba(155,228,255,0.24)';
-    g.fillRect(px, y + h - 4, pw, 4); g.fillRect(px + pw - 4, y, 4, h);
-    g.fillStyle = 'rgba(0,174,239,0.85)';
-    g.fillRect(px + 26, y + h - 34, 90, 7);
-  }
 }
 
 // ---------- character seen from above, facing +x ----------
@@ -361,6 +313,30 @@ export function drawBug(ctx, sprites, x, y, angle, scale, { walk = null, alpha =
   ctx.fill();
   ctx.fillStyle = WHITE;                       // eyes
   ctx.beginPath(); ctx.arc(27, -6, 3.6, 0, TAU); ctx.arc(27, 6, 3.6, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
+// A hollow runner without a weapon: the decoy, and the marker where an enemy was last seen.
+export function drawOutline(ctx, x, y, angle, scale, { walk = null, color = ORANGE, alpha = 1, dash = null, fill = 'rgba(4,9,26,0.55)' } = {}) {
+  const step = walk === null ? 0.5 : Math.sin(walk);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(scale, scale);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = color;
+  ctx.fillStyle = fill;
+  if (dash) ctx.setLineDash(dash);
+  for (const side of [-1, 1]) {
+    const f = step * side * 20;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.ellipse(f + 5, side * 12, 13, 7, 0, 0, TAU); ctx.fill(); ctx.stroke();   // foot
+    ctx.beginPath(); ctx.ellipse(-f * 0.8 + 6, side * 29, 11, 5.5, 0, 0, TAU); ctx.fill(); ctx.stroke(); // empty hand, swinging against it
+  }
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.ellipse(-1, 0, 16, 27, 0, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(3, 0, 13, 0, TAU); ctx.fill(); ctx.stroke();
   ctx.restore();
 }
 

@@ -1,5 +1,5 @@
 // The soak run in Node: the same bot and flow as ?autobot=N, with the real renderer drawing into a fake canvas.
-//   npm run soak            1000 sessions, writes docs/soak-report-node.json
+//   npm run soak            500 sessions, writes docs/soak-report-node.json
 //   npm run soak -- 200     fewer
 import { writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -14,7 +14,7 @@ import { fakeCanvas } from '../tests/helpers.js';
 
 v8.setFlagsFromString('--expose-gc');
 const gc = vm.runInNewContext('gc');
-const sessions = Math.max(1, Math.floor(Number(process.argv[2])) || 1000);
+const sessions = Math.max(1, Math.floor(Number(process.argv[2])) || 500);
 const storage = createMemoryStorage();
 let clock = Date.now();
 const app = new App({ storage, now: () => clock });

@@ -7,8 +7,8 @@ import { createMemoryStorage } from './leaderboard.js';
 import { attachInput } from './input.js';
 import { createUI } from './ui.js';
 import { startBoard } from './board.js';
-import { fixedSeed } from './rng.js';
-import { W, H, STORAGE_PREFIX } from './config.js';
+import { fixedSeed, eventName } from './rng.js';
+import { W, H, STORAGE_PREFIX, DEFAULT_EVENT } from './config.js';
 import { SCORES_KEY, STATS_KEY, LIVE_KEY } from './leaderboard.js';
 import { installHooks, attachShortcuts } from './operator-hooks.js';
 import { createRecorder } from './recorder.js';
@@ -49,7 +49,7 @@ function boot(win, doc) {
     win.addEventListener('resize', fitStage);
     skinPage(doc);
     const lookAgain = () => { if (useSkin(storage.getItem(SKIN_KEY)) !== doc.body.dataset.skin) skinPage(doc); };
-    sync.on(lookAgain);                  // before the board's own listener, so it already uses the new role names
+    sync.on(lookAgain);                  // before the board's own listener, so it already uses the new title names
     const stop = startBoard({ doc, win, storage, sync, seed });
     const recorder = createRecorder({ win, doc, onChange: showDot }); // no sound on this screen
     const unhook = installHooks({ startRecording: recorder.start, stopRecording: recorder.stop, isRecording: () => recorder.recording });
@@ -62,7 +62,7 @@ function boot(win, doc) {
 
   const canvas = doc.getElementById('view');
   const audio = createAudio();
-  const app = new App({ seed, storage, sync: soak ? null : sync, audio: soak ? null : audio });
+  const app = new App({ seed, eventName: eventName(search, DEFAULT_EVENT), storage, sync: soak ? null : sync, audio: soak ? null : audio });
   const renderer = new Renderer({ canvas, ctx: canvas.getContext('2d', { alpha: false }), makeCanvas: () => doc.createElement('canvas') });
   renderer.reduced = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const ui = createUI({ doc, win, app, audio, reduced: renderer.reduced, onBoard: (w) => sync.linkBoard(w) });
@@ -145,7 +145,7 @@ function boot(win, doc) {
 
   // Debug handle for automated play-checks (to be removed before the final submission).
   // step(seconds) advances the game by hand, for example when the tab is in the background.
-  win.__scouted = {
+  win.__lastSeen = {
     app, renderer, audio, ui, recorder, auto,
     step(seconds, dt = 1 / 60) { for (let t = 0; t < seconds; t += dt) step(dt); },
   };

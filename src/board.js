@@ -1,34 +1,43 @@
-// Second-screen mode (?screen=board): TODAY's NORMAL leaderboard, PRO TOP 3, the latest scouting card and a live status line.
+// Second-screen mode (?screen=board): TODAY's NORMAL leaderboard, PRO TOP 3, the latest result card, a live status line
+// and a banner when somebody takes first place.
 // News from the game window arrives over BroadcastChannel / storage events; polling covers the rest,
 // so it works offline and from a local file.
 import { createLeaderboard, createDayStats, readJSON, LIVE_KEY } from './leaderboard.js';
-import { tierFor } from './ratings.js';
-import { roleName } from './skin.js';
+import { num, timingText, readText } from './results.js';
+import { titleName } from './skin.js';
 import { dailySeed } from './rng.js';
-import { DRILL_INFO } from './config.js';
-import { BARS, esc, iniText, listRows, miniRows } from './ui.js';
+import { esc, iniText, listRows, miniRows } from './ui.js';
 import { LEVELS, levelId } from './levels.js';
 
 const POLL_MS = 1500;
 const STALE_MS = 45000;                  // no news for this long: the game window was closed
 const FRESH_MS = 45000;                  // how long a new result stays highlighted
+const BANNER_MS = 9000;
 
 export function liveText(live, now) {
   if (!live || now - live.t > STALE_MS || live.mode === 'attract') return { on: false, text: 'NEXT PLAYER: YOU?' };
-  if (live.mode === 'play' && DRILL_INFO[live.drill]) return { on: true, text: `NOW PLAYING: ${DRILL_INFO[live.drill].live}` };
+  if (live.mode === 'play' && [1, 2, 3].includes(live.wave)) return { on: true, text: `NOW PLAYING: WAVE ${live.wave}` };
   if (live.mode === 'card') return { on: false, text: 'CARD REVEAL' };
   return { on: false, text: 'GET READY' };
 }
 
+// Who has just taken first place? before and after map a level to its leader (or null). Only a change that happens
+// while the board is watching counts, so opening the board or a new day never sets it off.
+export function newLeader(before, after) {
+  if (!before) return null;
+  const level = Object.keys(after).find((l) => after[l] && after[l].id !== (before[l] && before[l].id));
+  return level ? { level, entry: after[level] } : null;
+}
+
 export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now() }) {
   const $ = (id) => doc.getElementById(id);
-  doc.title = 'SCOUTED BOARD';          // start-booth finds the window by this name
+  doc.title = 'LAST SEEN BOARD';          // start-booth finds the window by this name
   doc.body.dataset.mode = 'board';
   $('board').hidden = false;
   $('view').hidden = true;
   const lb = createLeaderboard(storage);
   const stats = createDayStats(storage);
-  const st = { day: null, html: '', live: null, pending: null }; // pending: a card whose player is still typing initials
+  const st = { day: null, html: '', live: null, pending: null, leaders: null, banner: null }; // pending: a card whose player is still typing initials
 
   function setHTML(node, html) {         // touch the DOM only when something changed
     if (node.__html !== html) {
@@ -39,7 +48,14 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
 
   function refresh() {
     const t = now();
-    st.day = seed || dailySeed(new Date(t));
+    const day = seed || dailySeed(new Date(t));
+    if (day !== st.day) st.leaders = null;
+    st.day = day;
+    const leaders = Object.fromEntries(['normal', 'pro', 'easy'].map((level) => [level, lb.top({ seed: day, level, n: 1 })[0] || null]));
+    const leader = newLeader(st.leaders, leaders);
+    if (leader && t - leader.entry.t < FRESH_MS) st.banner = { ...leader, until: t + BANNER_MS };
+    st.leaders = leaders;
+    renderBanner(t);
     const latest = lb.latest(st.day);
     const fresh = latest && t - latest.t < FRESH_MS ? latest.id : null;
     setHTML($('b-day'), listRows(lb.top({ seed: st.day, n: 10 }), 10, fresh, 'fresh'));
@@ -47,17 +63,24 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
     $('b-title').textContent = seed ? `CHALLENGE: ${seed}` : 'TODAY: NORMAL';
     if (st.pending && t - st.pending.at > STALE_MS) st.pending = null;
     const card = st.pending || latest;
+    const whole = (v) => (Number.isFinite(v) ? Math.round(v) : null);
     setHTML($('b-card'), card ? `
-      <div class="m-top"><div class="m-ini${card.i ? '' : ' blank'}">${card.i ? esc(card.i) : `${iniText()}<small>TYPE YOUR INITIALS</small>`}</div><div class="m-ovr">${Number(card.o) || 0}</div></div>
-      <div class="m-role">${roleName(card.r)}</div><div class="m-tier">${tierFor(Number(card.o) || 0)} <em class="badge ${levelId(card.l)}">${LEVELS[levelId(card.l)].name}</em></div>
-      ${BARS.map(([, name], i) => {
-        const v = Array.isArray(card.g) ? Number(card.g[i]) || 0 : 0;
-        return `<div class="m-bar"><span>${name}</span><div class="track"><div class="fill" style="width:${v}%"></div></div><b>${v}</b></div>`;
-      }).join('')}` : '<div class="m-none">NO CARDS YET TODAY</div>');
+      <div class="m-top"><div class="m-ini${card.i ? '' : ' blank'}">${card.i ? esc(card.i) : `${iniText()}<small>TYPE YOUR INITIALS</small>`}</div><div class="m-score">${num(Number(card.s) || 0)}</div></div>
+      <div class="m-title">${titleName(card.r)} <em class="badge ${levelId(card.l)}">${LEVELS[levelId(card.l)].name}</em></div>
+      <div class="m-row"><span>TIMING</span><b>${timingText(whole(card.m))}</b></div>
+      <div class="m-row"><span>READ</span><b>${readText(whole(card.d))}</b></div>
+      ${card.b ? `<div class="m-row bait"><span>BAITED</span><b>${whole(card.b)}</b></div>` : ''}` : '<div class="m-none">NO RUNS YET TODAY</div>');
     const d = stats.get(st.day);
     $('b-players').textContent = String(d.players);
-    $('b-ms').textContent = d.reactionMs === null ? '-' : String(d.reactionMs);
+    $('b-px').textContent = d.readPx === null ? '-' : String(d.readPx);
     renderLive();
+  }
+
+  function renderBanner(t) {
+    if (st.banner && t >= st.banner.until) st.banner = null;
+    const { level, entry: e } = st.banner || {};
+    setHTML($('b-banner'), e ? `<b>NEW #1</b><span>${esc(e.i)}</span><i>${num(e.s)}</i><em class="badge ${level}">${LEVELS[level].name}</em>` : '');
+    $('b-banner').hidden = !e;
   }
 
   function renderLive() {
@@ -82,7 +105,7 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
   });
   const id = win.setInterval(poll, POLL_MS);
   poll();
-  win.__scoutedBoard = { state: st, refresh: poll };
+  win.__lastSeenBoard = { state: st, refresh: poll };
   return function stop() {
     win.clearInterval(id);
     off();

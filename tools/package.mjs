@@ -1,5 +1,5 @@
 // Builds the web release (itch.io, GitHub Pages) with no dependencies:
-//   npm run package  ->  release/web/index.html  and  release/scouted-web.zip (index.html at the zip root)
+//   npm run package  ->  release/web/index.html  and  release/last-seen-web.zip (index.html at the zip root)
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -60,7 +60,7 @@ export async function packageWeb({ outDir = join(root, 'release'), quiet = false
   await mkdir(dirname(page), { recursive: true });
   await build({ out: page, quiet: true });
   const data = await readFile(page);
-  const zipPath = join(outDir, 'scouted-web.zip');
+  const zipPath = join(outDir, 'last-seen-web.zip');
   const packed = zip([{ name: 'index.html', data }]);
   await writeFile(zipPath, packed);
   if (!quiet) for (const [p, n] of [[page, data.length], [zipPath, packed.length]]) console.log(`${relative(root, p)}: ${(n / 1024).toFixed(1)} KB`);

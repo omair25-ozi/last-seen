@@ -157,6 +157,12 @@ export function createAudio({ context = null } = {}) {
   const run = (freqs, gap, opts = {}) => freqs.forEach((f, i) => tone(f, { type: 'triangle', dur: 0.2, gain: 0.12, wet: 0.2, ...opts, delay: (opts.delay || 0) + i * gap }));
   const vary = (amount) => 1 + (Math.random() * 2 - 1) * amount; // so no two shots sound the same
 
+  function ting() {                      // metal, and a thud under it
+    const p = vary(0.03);
+    for (const [f, g, d] of [[2093, 0.13, 0.22], [3150, 0.08, 0.16], [4710, 0.045, 0.1]]) tone(f * p, { dur: d, gain: g, attack: 0.001, delay: 0.03, wet: 0.35 });
+    tone(120, { dur: 0.1, gain: 0.4, slide: 60, delay: 0.02 });
+  }
+
   // ---------- music instruments (music.js decides what they play) ----------
   function note(type, freq, t, dur, level, cutoff, { detune = 0, attack = 0.005, cutTo = null, wet = 0 } = {}) {
     if (musicVoices.size >= MAX_MUSIC_VOICES) return;
@@ -215,10 +221,6 @@ export function createAudio({ context = null } = {}) {
   };
 
   const SFX = {
-    start() {
-      tone(220, { type: 'sawtooth', dur: 0.35, gain: 0.1, slide: 880, wet: 0.4 });
-      tone(660, { dur: 0.3, gain: 0.1, delay: 0.12, slide: 1320, wet: 0.4 });
-    },
     intro() {
       noise({ dur: 0.32, gain: 0.3, freq: 300, slide: 3200, q: 0.8, wet: 0.3 });
       tone(110, { type: 'sawtooth', dur: 0.3, gain: 0.16, delay: 0.1, slide: 50, wet: 0.4 });
@@ -241,24 +243,26 @@ export function createAudio({ context = null } = {}) {
       noise({ dur: 0.045, gain: 1.1, attack: 0.001, freq: 3800 * p, q: 0.4, type: 'highpass', wet: 0.5 });     // crack
       noise({ dur: 0.16, gain: 0.8, attack: 0.001, freq: 2400 * p, slide: 260, q: 0.7, type: 'lowpass', wet: 0.7 }); // body and room tail
       tone(165 * p, { dur: 0.17, gain: 0.85, attack: 0.002, slide: 42 });                                        // thump
+      for (const [t, f] of [[0.3, 4300], [0.39, 3700], [0.45, 4900]]) tone(f * p, { dur: 0.06, gain: 0.05, attack: 0.001, delay: t, wet: 0.3, pan: 0.25 }); // the shell on the floor
     },
-    hit({ big = false } = {}) {
-      const p = vary(0.03);
-      for (const [f, g, d] of [[2093, 0.13, 0.22], [3150, 0.08, 0.16], [4710, 0.045, 0.1]]) tone(f * p, { dur: d, gain: g, attack: 0.001, delay: 0.03, wet: 0.35 }); // ting
-      tone(120, { dur: 0.1, gain: 0.4, slide: 60, delay: 0.02 });                                              // thud
-      if (big) run([1047, 1319, 1568, 2093], 0.055, { dur: 0.26, gain: 0.13, delay: 0.07, wet: 0.5 });          // chime
+    // One sound per result. The first four play when the smoke clears.
+    head() {
+      ting();
+      run([1047, 1319, 1568, 2093], 0.055, { dur: 0.26, gain: 0.13, delay: 0.07, wet: 0.5 });
     },
+    hit() { ting(); },
+    close() { noise({ dur: 0.2, gain: 0.45, attack: 0.02, freq: 2600, slide: 900, q: 2.5, delay: 0.03 }); tone(520, { type: 'triangle', dur: 0.14, gain: 0.16, slide: 440, delay: 0.05 }); },
     miss() { tone(190, { type: 'sawtooth', dur: 0.18, gain: 0.16, slide: 105, delay: 0.05 }); },
-    spawn() { tone(700, { dur: 0.06, gain: 0.2, slide: 1150 }); },
-    whiff() { noise({ dur: 0.24, gain: 0.5, attack: 0.03, freq: 1300, slide: 420, q: 1.2 }); },
+    late() { for (const [t, f] of [[0, 330], [0.14, 262], [0.28, 196]]) tone(f, { type: 'triangle', dur: 0.2, gain: 0.2, delay: t }); },
     early() {
       tone(160, { type: 'square', dur: 0.14, gain: 0.11 });
       tone(120, { type: 'square', dur: 0.24, gain: 0.11, delay: 0.13 });
     },
-    baited() {
+    bait() {
       for (const f of [116, 123]) tone(f, { type: 'sawtooth', dur: 0.42, gain: 0.17, attack: 0.01, delay: 0.05, wet: 0.2 }); // buzzer
       tone(58, { type: 'square', dur: 0.42, gain: 0.1, delay: 0.05 });
     },
+    streak({ n = 3 } = {}) { run([784, 988, 1175].map((f) => f * Math.pow(2, Math.min(6, n - 3) / 12)), 0.06, { type: 'square', dur: 0.14, gain: 0.055, delay: 0.32, wet: 0.4 }); },
     hiss() { noise({ dur: 0.9, gain: 0.09, attack: 0.25, freq: 3600, slide: 1900, q: 0.6 }); },
     swallow() { noise({ dur: 0.6, gain: 0.22, attack: 0.05, freq: 1600, slide: 200, type: 'lowpass', q: 0.7, wet: 0.2 }); },
     burst() {
@@ -271,17 +275,20 @@ export function createAudio({ context = null } = {}) {
         tone(f / 4.4, { dur: 0.08, gain: 0.3, slide: f / 8, pan, delay });
       }
     },
-    flicker({ pan = 0 } = {}) { noise({ dur: 0.28, gain: 0.7, attack: 0.05, freq: 700, slide: 1700, q: 1.6, pan }); },
-    peek() { noise({ dur: 0.12, gain: 1.1, freq: 1500, slide: 3000, q: 1.2, pan: 0.2 }); },
-    drillEnd() { run([523, 784, 1047], 0.08, { dur: 0.24, gain: 0.13 }); },
-    bar({ n = 0 } = {}) {
-      tone(260 + n * 80, { type: 'sawtooth', dur: 0.62, gain: 0.08, slide: 620 + n * 200, wet: 0.2 });
-      tone(880 + n * 220, { type: 'triangle', dur: 0.22, gain: 0.15, delay: 0.62, wet: 0.4 });
+    // One foot. The decoy's are louder: that is the bait.
+    step({ pan = 0, loud = false } = {}) {
+      const f = 430 * vary(0.12);
+      noise({ dur: 0.08, gain: loud ? 1 : 0.4, freq: f, q: 1.4, pan, wet: 0.25 });
+      tone(f / 4.4, { dur: 0.08, gain: loud ? 0.5 : 0.2, slide: f / 8, pan });
     },
-    sting({ ovr = 0 } = {}) {              // the short victory sting when the OVR lands
+    breakout({ pan = 0 } = {}) { noise({ dur: 0.3, gain: 0.8, attack: 0.03, freq: 600, slide: 2400, q: 1.2, pan, wet: 0.2 }); }, // the decoy leaves the smoke
+    runEnd() { run([523, 784, 1047], 0.08, { dur: 0.24, gain: 0.13 }); },
+    // One read lands in the truth replay.
+    mark({ band = 'miss' } = {}) { tone({ head: 1319, hit: 1047, close: 784 }[band] || 330, { type: 'triangle', dur: 0.14, gain: 0.2, attack: 0.002, wet: 0.3 }); },
+    sting({ percent = 0 } = {}) {          // the numbers land
       noise({ dur: 0.5, gain: 0.5, freq: 1200, slide: 110, type: 'lowpass', q: 0.7, wet: 0.7 });
       tone(65, { dur: 0.6, gain: 0.6, slide: 36 });
-      const tune = ovr >= 70 ? [440, 523, 659, 880, 1047, 1319] : ovr >= 50 ? [440, 523, 659, 880] : [440, 523, 659];
+      const tune = percent >= 60 ? [440, 523, 659, 880, 1047, 1319] : percent >= 35 ? [440, 523, 659, 880] : [440, 523, 659];
       run(tune, 0.09, { type: 'sawtooth', dur: 0.3, gain: 0.07, delay: 0.04, wet: 0.5 });
       run(tune.slice(-3).map((f) => f / 2), 0, { dur: 1.1, gain: 0.1, delay: 0.04 + tune.length * 0.09, wet: 0.6 });
     },
@@ -289,7 +296,7 @@ export function createAudio({ context = null } = {}) {
     submit() { run([784, 1047, 1568], 0.08, { dur: 0.2, gain: 0.14, wet: 0.4 }); },
     error() { tone(220, { type: 'square', dur: 0.18, gain: 0.2 }); },
   };
-  const QUIET = new Set(['key', 'spawn', 'hiss']); // these do not push the music down
+  const QUIET = new Set(['key', 'hiss', 'step', 'mark']); // these do not push the music down
 
   function setMusicLevel() {
     if (bus) bus.music.gain.setTargetAtTime(muted ? 0 : MUSIC[sceneName], ctx.currentTime, 0.15);

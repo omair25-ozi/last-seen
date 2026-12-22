@@ -55,3 +55,12 @@ The code is mostly written by AI coding agents (Claude Code), directed and play-
 - Played EASY: OVR 50, SHOT CALLER, RANKED (was OVR 31, ROOKIE in play-test 1). AIM 34 (778 ms, 100%),
   GAME SENSE 62 (57 px), DISCIPLINE 53, 0 times baited.
 - Fixes queued in Task 04 section 0: "???" initials placeholder looks like a bug; EASY multiplier under-rates players.
+
+## 22 Dec 2026: LAST SEEN, the smoke read as the whole game (recommendation, NOT yet decided by Omair)
+- A scan of the contest showed that the "combine drills + scouting card + second-screen board" format is already used by 10+
+  entries in Category 3, and a separate "hold the angle / don't shoot fake peeks" drill by 3-4 more. The least crowded piece of
+  this project is the smoke read: predict WHERE a hidden enemy is, on a 3-2-1 beat (WHEN).
+- Recommendation by Claude (manager role): make the smoke read the whole game, under the project's first name LAST SEEN (first
+  commit "Last Seen v1", 21 Dec).
+- Status: built as v3 on the branch `v3-last-seen` from docs/prompts/06-last-seen.md. SCOUTED v2.2 stays untouched on `main`.
+  Waiting for Omair's play-test of both and his decision.

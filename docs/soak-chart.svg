@@ -1,25 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 596" width="960" height="596" font-family="Segoe UI, system-ui, sans-serif" role="img" aria-label="Soak test: heap size and frame rate over 1000 sessions">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 596" width="960" height="596" font-family="Segoe UI, system-ui, sans-serif" role="img" aria-label="Soak test: heap size and frame rate over 500 sessions">
 <rect width="960" height="596" rx="8" fill="#191919"/>
-<text x="24.0" y="40.0" font-size="24" fill="#efefef" text-anchor="start" font-weight="600">1,000 sessions in a row</text>
-<text x="24.0" y="66.0" font-size="14" fill="#9c9c9c" text-anchor="start" font-weight="400">32.8 hours of play in 18 min  ·  0 errors  ·  slowest second 57.2 fps (0.6 in the first 50 sessions, at start-up)  ·  Chrome/159.0.0.0  ·  2026-12-22</text>
+<text x="24.0" y="40.0" font-size="24" fill="#efefef" text-anchor="start" font-weight="600">500 sessions in a row</text>
+<text x="24.0" y="66.0" font-size="14" fill="#9c9c9c" text-anchor="start" font-weight="400">14.3 hours of play in 7 min  ·  0 errors  ·  slowest second 100.6 fps  ·  Chrome/159.0.0.0  ·  2026-12-22</text>
 <text x="24.0" y="106.0" font-size="14" fill="#efefef" text-anchor="start" font-weight="400">JavaScript heap, MB (lowest reading in every 50 sessions: what is left after clean-up)</text>
 <line x1="64" x2="890" y1="292.0" y2="292.0" stroke="#333333"/>
 <text x="54.0" y="297.0" font-size="13" fill="#9c9c9c" text-anchor="end" font-weight="400">0</text>
-<line x1="64" x2="890" y1="235.3" y2="235.3" stroke="#333333"/>
-<text x="54.0" y="240.3" font-size="13" fill="#9c9c9c" text-anchor="end" font-weight="400">1</text>
-<line x1="64" x2="890" y1="178.7" y2="178.7" stroke="#333333"/>
-<text x="54.0" y="183.7" font-size="13" fill="#9c9c9c" text-anchor="end" font-weight="400">2</text>
+<line x1="64" x2="890" y1="249.5" y2="249.5" stroke="#333333"/>
+<text x="54.0" y="254.5" font-size="13" fill="#9c9c9c" text-anchor="end" font-weight="400">1</text>
+<line x1="64" x2="890" y1="207.0" y2="207.0" stroke="#333333"/>
+<text x="54.0" y="212.0" font-size="13" fill="#9c9c9c" text-anchor="end" font-weight="400">2</text>
+<line x1="64" x2="890" y1="164.5" y2="164.5" stroke="#333333"/>
+<text x="54.0" y="169.5" font-size="13" fill="#9c9c9c" text-anchor="end" font-weight="400">3</text>
 <line x1="64" x2="890" y1="122.0" y2="122.0" stroke="#333333"/>
-<text x="54.0" y="127.0" font-size="13" fill="#9c9c9c" text-anchor="end" font-weight="400">3</text>
-<polyline points="105.3,212.7 146.6,156.0 187.9,156.0 229.2,150.3 270.5,150.3 311.8,144.7 353.1,144.7 394.4,144.7 435.7,144.7 477.0,144.7 518.3,144.7 559.6,144.7 600.9,139.0 642.2,144.7 683.5,139.0 724.8,139.0 766.1,139.0 807.4,144.7 848.7,144.7 890.0,144.7" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="890.0" cy="144.7" r="4" fill="#338ced"/>
-<text x="902.0" y="149.7" font-size="14" fill="#efefef" text-anchor="start" font-weight="600">2.6</text>
+<text x="54.0" y="127.0" font-size="13" fill="#9c9c9c" text-anchor="end" font-weight="400">4</text>
+<polyline points="146.6,215.5 229.2,181.5 311.8,177.3 394.4,177.3 477.0,173.0 559.6,173.0 642.2,177.3 724.8,173.0 807.4,173.0 890.0,168.8" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="890.0" cy="168.8" r="4" fill="#338ced"/>
+<text x="902.0" y="173.8" font-size="14" fill="#efefef" text-anchor="start" font-weight="600">2.9</text>
 <text x="64.0" y="312.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">0</text>
-<text x="229.2" y="312.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">200</text>
-<text x="394.4" y="312.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">400</text>
-<text x="559.6" y="312.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">600</text>
-<text x="724.8" y="312.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">800</text>
-<text x="890.0" y="312.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">1000</text>
+<text x="229.2" y="312.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">100</text>
+<text x="394.4" y="312.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">200</text>
+<text x="559.6" y="312.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">300</text>
+<text x="724.8" y="312.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">400</text>
+<text x="890.0" y="312.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">500</text>
 <text x="24.0" y="342.0" font-size="14" fill="#efefef" text-anchor="start" font-weight="400">Frames per second (average over every 50 sessions)</text>
 <line x1="64" x2="890" y1="528.0" y2="528.0" stroke="#333333"/>
 <text x="54.0" y="533.0" font-size="13" fill="#9c9c9c" text-anchor="end" font-weight="400">0</text>
@@ -31,13 +33,13 @@
 <text x="54.0" y="405.5" font-size="13" fill="#9c9c9c" text-anchor="end" font-weight="400">150</text>
 <line x1="64" x2="890" y1="358.0" y2="358.0" stroke="#333333"/>
 <text x="54.0" y="363.0" font-size="13" fill="#9c9c9c" text-anchor="end" font-weight="400">200</text>
-<polyline points="105.3,445.6 146.6,446.2 187.9,434.6 229.2,454.4 270.5,455.9 311.8,449.0 353.1,459.3 394.4,448.9 435.7,413.7 477.0,413.3 518.3,411.4 559.6,411.1 600.9,411.6 642.2,411.7 683.5,432.2 724.8,424.7 766.1,417.8 807.4,418.4 848.7,425.3 890.0,422.3" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="890.0" cy="422.3" r="4" fill="#e76624"/>
-<text x="902.0" y="427.3" font-size="14" fill="#efefef" text-anchor="start" font-weight="600">124.3</text>
+<polyline points="146.6,413.8 229.2,411.6 311.8,418.5 394.4,421.2 477.0,423.4 559.6,418.8 642.2,418.6 724.8,419.4 807.4,420.0 890.0,419.3" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="890.0" cy="419.3" r="4" fill="#e76624"/>
+<text x="902.0" y="424.3" font-size="14" fill="#efefef" text-anchor="start" font-weight="600">127.9</text>
 <text x="64.0" y="548.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">0</text>
-<text x="229.2" y="548.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">200</text>
-<text x="394.4" y="548.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">400</text>
-<text x="559.6" y="548.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">600</text>
-<text x="724.8" y="548.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">800</text>
-<text x="890.0" y="548.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">1000 sessions</text>
+<text x="229.2" y="548.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">100</text>
+<text x="394.4" y="548.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">200</text>
+<text x="559.6" y="548.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">300</text>
+<text x="724.8" y="548.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">400</text>
+<text x="890.0" y="548.0" font-size="13" fill="#9c9c9c" text-anchor="middle" font-weight="400">500 sessions</text>
 </svg>

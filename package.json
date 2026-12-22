@@ -1,7 +1,7 @@
 {
-  "name": "scouted",
-  "version": "2.2.0",
-  "description": "SCOUTED: get scouted in 90 seconds. Three mouse-only booth drills and a pro-style scouting card.",
+  "name": "last-seen",
+  "version": "3.0.0",
+  "description": "LAST SEEN: the enemy ran into the smoke. Where are they NOW? A mouse-only smoke-read shooter for event booths.",
   "type": "module",
   "private": true,
   "license": "MIT",

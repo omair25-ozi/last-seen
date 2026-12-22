@@ -1,5 +1,5 @@
 // Proof of sustained use: a bot plays N full sessions through the booth, the way fans do:
-// attract -> 3 drills -> card -> initials (or skip) -> leaderboard -> 20 s idle reset -> attract.
+// attract -> nine reads -> card -> initials (or skip) -> leaderboard -> 20 s idle reset -> attract.
 // No DOM here, so the browser run (?autobot=N) and the Node run (npm run soak) share the same flow.
 import { Bot, BOTS } from './bots.js';
 import { LEVEL_IDS } from './levels.js';
@@ -67,7 +67,7 @@ const r1 = (v) => (v === null ? null : Math.round(v * 10) / 10);
 // lowest one is what is left right after the browser cleaned up, so a leak shows up there.
 export class SoakMeter {
   constructor({ kind, sessions, info = {} }) {
-    this.report = { game: 'SCOUTED', kind, sessions, completed: 0, every: CHECK_EVERY, startedAt: new Date().toISOString(), realSeconds: 0, gameHours: 0, errors: 0, longestFrameMs: null, ...info, points: [] };
+    this.report = { game: 'LAST SEEN', kind, sessions, completed: 0, every: CHECK_EVERY, startedAt: new Date().toISOString(), realSeconds: 0, gameHours: 0, errors: 0, longestFrameMs: null, ...info, points: [] };
     this.t = 0;
     this.sec = { t: 0, n: 0 };
     this._reset();

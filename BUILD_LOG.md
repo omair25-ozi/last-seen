@@ -1,5 +1,103 @@
 # Build log
 
+## v3 LAST SEEN: 22 Dec 2026
+
+v3 changes made with Claude Code in a terminal outside WebStorm (started from the Claude desktop app), not in a JetBrains Air session,
+from task file 06. Built on the branch `v3-last-seen`; SCOUTED v2.2 stays on `main`. The session was interrupted once by an app restart.
+
+### What changed
+
+- One game instead of three drills: nine smoke reads in three waves. FLICK, HOLD, the ratings, roles and tiers are deleted.
+- New in the smoke: the enemy can **double back**, and in wave 3 a **decoy** bursts out during 3-2-1. A shot at NOW still scores the
+  real enemy; a shot before NOW while the decoy is out is BAITED.
+- HEADSHOT, HIT, CLOSE, MISS, TOO EARLY, BAITED, TOO LATE, each with its own sound. Screen kick, shell, hit marker, footsteps.
+  Streaks from three good reads, at most x1.5.
+- After each read the smoke clears for 2 s and a dotted line shows the real path.
+- The card shows the truth replay, TIMING, READ, SCORE, one of seven titles with its reason, initials, date and event name
+  (`?event=NAME`, otherwise FAN BOOTH). The SAMPLE PRO placeholder is gone: the PRO BOT line is a bot that plays the same nine reads.
+- New title screen with the smoke and the last-seen marker. Everything is renamed, storage keys start with `lastseen.`.
+- Second screen: wave being played, average px off, NEW #1 banner.
+
+### Choices made where the task left room
+
+- **No read with two enemies.** It would break the one rule (one enemy, one NOW) just when the decoy arrives, and a first-timer would not
+  know which one to shoot. It was left out by judgement, not tried on people.
+- Two of the three reads in wave 3 have a decoy. Which one does not is random, so waiting is never a giveaway.
+- Three hits in a row need errors under 60 px. The bands are 30 / 60 / 120 px.
+- The 3-2-1 stands at the top of the screen. In the middle it covered the smoke and the decoy.
+- A run now counts as abandoned after 18 s without a click or mouse movement (was 12 s without a click): on EASY two shots can be
+  more than 15 s apart.
+- The task names three things the repository did not have. The NEW #1 banner and the event name were built. There is no web
+  manifest and no QR code or link, so there was nothing to rename or keep. The take-home card is the card on the screen (or in a
+  recorded clip); it cannot be downloaded as a picture.
+
+### Tests: 75 of 75 pass (Node 24, Windows 11)
+
+Bots, 200 seeded runs each, mean score as % of the best possible 11,500 (min-max):
+
+| Bot | EASY | NORMAL | PRO | NORMAL target |
+|---|---:|---:|---:|---|
+| random | 0.8 (0-8) | 0.8 (0-7) | 0.7 (0-8) | below 10 |
+| realFirstTimer | 39.4 (14-58) | 39.2 (13-59) | 39.5 (14-60) | 35-50 |
+| good | 61.6 (39-83) | 61.4 (40-84) | 62.0 (40-86) | 60-75 |
+| pro | 88.3 (58-96) | 89.7 (59-98) | 91.0 (59-100) | 85-95 |
+
+The "good" bot sits near the bottom of its band.
+
+Run length up to the card, played by realFirstTimer:
+
+| | EASY | NORMAL | PRO |
+|---|---:|---:|---:|
+| First run with the demo | 81.7 s | 77.6 s | 73.5 s |
+| PLAY AGAIN | 75.8 s | 71.8 s | 67.7 s |
+| First run without a single shot (the longest possible) | 92.8 s | 86.0 s | 80.2 s |
+
+The limits (100 s and 90 s) hold. A repeat run on NORMAL and PRO is a little shorter than the 75-90 s the task had in mind.
+
+### Soak: 500 full sessions in a row
+
+| | Browser (`?autobot=500`, headless Chrome 159) | Node (`npm run soak`) |
+|---|---:|---:|
+| Play time / real time | 14.3 h / 6.7 min | 14.3 h / 27 s |
+| Heap after clean-up | 2.6 MB at session 100, 2.9 MB at 500 | 7.0 MB at 100, 7.3 MB at 500 |
+| Highest heap reading | 13.9 MB | - |
+| Average fps per 50 sessions | 123 to 137 | - |
+| Slowest second | 100.6 fps | - |
+| Storage | 41.4 KB (300-row cap reached) | 44.3 KB |
+| DOM nodes / listeners | 215-218 / 12 | - / 8 |
+| Errors | 0 | - |
+
+This is the complete run. Earlier attempts ended when the headless browser was closed from outside or the app restarted: one after about
+270 sessions, one after 12 s with exit code 1. Neither left a crash report and what closed the browser was not found out. The complete
+run used the same build. Chart: `docs/soak-chart.svg`.
+
+### Speed at 1920x1080, real time (headless Chrome, integrated AMD Radeon, one full first run)
+
+| Title | Demo | Wave 1 | Wave 2 | Wave 3 | Card |
+|---:|---:|---:|---:|---:|---:|
+| 112 fps | 138 fps | 139 fps | 138 fps | 135 fps | 138 fps |
+
+10 of 12,935 frames took longer than 25 ms. None of them was during a read. The longest: 0.35 s on the title screen and 0.22 s when the
+card appears.
+
+File size: `dist/last-seen.html` is 195.3 KB, 27 modules; the web zip is 61.5 KB.
+
+### Checked in a real browser (headless Chrome, built file opened from `file://`)
+
+- Screenshots looked at: title, attract, demo, every kind of read, decoy, BAITED, wave card, replay, card with the longest texts,
+  second screen, NEW #1 banner, DEBUG MODE.
+- A recorded clip shows the replay on the card. Two windows: the board got the scores and the banner.
+
+### Not checked, and known
+
+- **No real person has played v3**, and nobody has listened to the new sounds. Whether the decoy and the double-back are fun and clear is
+  open.
+- No second monitor. `start-booth.bat` was renamed for v3 but not started again.
+- The web build has not been tried inside another page again, and not uploaded.
+- SHOOT NOW! can cover the top of a smoke cloud that is high on the screen.
+- The first click still pauses the game for a moment while the sound starts.
+- The debug handle `window.__lastSeen` is still in the game.
+
 ## v2.2 booth-ready: 22 Dec 2026
 
 v2.2 changes made with Claude Code in a terminal outside WebStorm (started from the Claude desktop app), directed by Mohammed Omair.

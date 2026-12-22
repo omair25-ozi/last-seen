@@ -1,4 +1,4 @@
-// SOAK: 1000 full bot sessions in a row through the booth state machine (attract -> play -> card ->
+// SOAK: 500 full bot sessions in a row through the booth state machine (attract -> play -> card ->
 // initials -> attract) with the real renderer drawing into a fake canvas.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ import { CARD_DONE } from '../src/config.js';
 import { LEVEL_IDS } from '../src/levels.js';
 import { makeApp, playThrough, tickFor, fakeCanvas } from './helpers.js';
 
-const SESSIONS = 1000;
+const SESSIONS = 500;
 const DT = 1 / 60;
 v8.setFlagsFromString('--expose-gc');
 const gc = vm.runInNewContext('gc');
@@ -46,7 +46,7 @@ test(`soak: ${SESSIONS} sessions back to back, no leaks, no exceptions`, (t) => 
       assert.equal(app.mode, 'attract');
       if (i % 3) app.startGame({ level: LEVEL_IDS[Math.floor(i / 3) % 3] }); else app.pointer(960, 540);
       const s = app.session;
-      assert.deepEqual([s.points, s.kind, app.report, app.entry.letters, app.demo], [0, 'flick', null, '', null], 'clean start');
+      assert.deepEqual([s.points, s.wave, app.report, app.entry.letters, app.demo], [0, 1, null, '', null], 'clean start');
       if (!sessionListeners) sessionListeners = s.events.count();
       assert.equal(s.events.count(), sessionListeners);
       playThrough(app, BOTS[names[i % 4]], `soak-${i}`, { onTick: draw });

@@ -29,17 +29,17 @@ export function tickFor(app, seconds, dt = DT) {
 // Play the running session through the app, the way a fan does (clicks go through app.pointer).
 export function playThrough(app, skill, seed, { dt = DT, onTick = null } = {}) {
   const bot = new Bot(app.session, skill, seed, (x, y) => app.pointer(x, y));
-  const kinds = [];
+  const waves = [];
   for (let n = 0; app.mode === 'play'; n++) {
     if (n > 20000) throw new Error('session did not finish');
     app.tick(dt);
     if (app.mode === 'play') {
-      if (kinds.at(-1) !== app.session.kind) kinds.push(app.session.kind);
+      if (app.session.phase === 'drill' && waves.at(-1) !== app.session.wave) waves.push(app.session.wave);
       bot.act();
     }
     if (onTick) onTick();
   }
-  return kinds;
+  return waves;
 }
 
 export function fakeCanvas() {

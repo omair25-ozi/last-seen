@@ -3,21 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SCOUTED</title>
-  <meta name="description" content="SCOUTED: get scouted in 90 seconds. Three mouse-only esports drills and a pro-style scouting card.">
+  <title>LAST SEEN</title>
+  <meta name="description" content="LAST SEEN: the enemy ran into the smoke. Where are they NOW? A mouse-only smoke-read shooter for event booths.">
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23050B1E'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23FF7A1A' stroke-width='5'/%3E%3Cpath d='M32 5v14M32 45v14M5 32h14M45 32h14' stroke='%2300AEEF' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body data-mode="attract">
-  <canvas id="view" aria-label="SCOUTED game area. Left click to play."></canvas>
+  <canvas id="view" aria-label="LAST SEEN game area. Left click to play."></canvas>
 
   <!-- Everything below is laid out on a fixed 1920 x 1080 stage that is scaled to the screen. -->
   <div id="stage">
     <section id="attract" class="attract" hidden>
-      <h1 class="logo">SCOUTED</h1>
-      <p class="tagline" id="tagline">Get scouted in 90 seconds.</p>
-      <div class="cta">CLICK TO GET SCOUTED</div>
+      <h1 class="logo">LAST SEEN</h1>
+      <p class="tagline" id="tagline">WHERE ARE THEY NOW?</p>
+      <div class="cta">CLICK TO PLAY</div>
       <div class="levels">
         <button type="button" data-action="level" data-level="easy"><b>EASY</b><span>SLOWER</span></button>
         <button type="button" data-action="level" data-level="pro"><b>PRO</b><span>FASTER</span></button>
@@ -61,7 +61,7 @@
 
     <main id="board" class="board" hidden>
       <header>
-        <div class="logo small">SCOUTED</div>
+        <div class="logo small">LAST SEEN</div>
         <div class="live" id="b-live"></div>
       </header>
       <section class="b-list">
@@ -69,13 +69,14 @@
         <ol id="b-day" class="lb"></ol>
       </section>
       <aside>
-        <div class="b-latest"><h2>LATEST CARD</h2><div id="b-card"></div></div>
+        <div class="b-latest"><h2>LATEST RUN</h2><div id="b-card"></div></div>
         <div class="b-pro"><h2>PRO TOP 3</h2><ol id="b-protop" class="mini"></ol></div>
         <div class="b-stats">
           <div><b id="b-players">0</b><span>PLAYERS TODAY</span></div>
-          <div><b id="b-ms">-</b><span>AVG REACTION MS</span></div>
+          <div><b id="b-px">-</b><span>AVG PX OFF</span></div>
         </div>
       </aside>
+      <div id="b-banner" class="b-banner" hidden></div>
     </main>
   </div>
 

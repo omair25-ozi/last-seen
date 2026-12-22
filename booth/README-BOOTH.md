@@ -1,4 +1,4 @@
-# SCOUTED: booth guide for staff
+# LAST SEEN: booth guide for staff
 
 You need: a Windows laptop with Chrome (or Edge), a mouse, and a second monitor for the leaderboard. No internet.
 
@@ -10,7 +10,7 @@ You need: a Windows laptop with Chrome (or Edge), a mouse, and a second monitor 
 4. **Check:** the title screen moves by itself and you hear music. **M** turns the music on or off. If a window is not
    full screen, click it and press F11.
 5. **Between players: nothing to do.** The card goes back to the title after 20 seconds. If someone walks away in the
-   middle of a drill, the game resets after 12 seconds and saves nothing.
+   middle of a run, the game resets after 18 seconds and saves nothing.
 6. **New day:** the TODAY board starts empty at midnight by itself. All-time scores stay.
 7. **Keep the scores:** close both windows, then copy the folder `booth\profile` to a USB stick: it holds every score.
    To start with empty boards, close both windows and delete `booth\profile`.
@@ -23,5 +23,5 @@ Windows may ask whether to run the .bat file the first time: choose "Run anyway"
 Shortcuts for staff: F full screen, B leaderboard window, M music, Ctrl+Shift+R record a clip (again to stop and save),
 Ctrl+Shift+K switch the look to DEBUG MODE and back.
 
-Setting up on a new laptop: copy the whole project folder, including `dist\scouted.html`. If that file is missing, install
+Setting up on a new laptop: copy the whole project folder, including `dist\last-seen.html`. If that file is missing, install
 Node 20 or newer and the start file builds it.

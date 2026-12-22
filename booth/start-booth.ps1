@@ -6,12 +6,12 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $userData = Join-Path $PSScriptRoot 'profile'
 
-$game = @("$root\dist\scouted.html", "$root\release\web\index.html", "$PSScriptRoot\scouted.html") | Where-Object { Test-Path $_ } | Select-Object -First 1
+$game = @("$root\dist\last-seen.html", "$root\release\web\index.html", "$PSScriptRoot\last-seen.html") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $game) {
-  if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Write-Host 'The game file dist\scouted.html is missing. Copy it there, or install Node and run: node build.mjs'; exit 1 }
+  if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Write-Host 'The game file dist\last-seen.html is missing. Copy it there, or install Node and run: node build.mjs'; exit 1 }
   & node "$root\build.mjs"
   if ($LASTEXITCODE -ne 0) { exit 1 }
-  $game = "$root\dist\scouted.html"
+  $game = "$root\dist\last-seen.html"
 }
 $url = ([System.Uri]$game).AbsoluteUri
 
@@ -71,7 +71,7 @@ function Show-FullScreen($h, $screen) {
   return $false
 }
 
-if ([Booth]::Find('SCOUTED') -ne [IntPtr]::Zero) { Write-Host 'SCOUTED is already open. Close it first (Alt+F4 in each window).'; exit 1 }
+if ([Booth]::Find('LAST SEEN') -ne [IntPtr]::Zero) { Write-Host 'LAST SEEN is already open. Close it first (Alt+F4 in each window).'; exit 1 }
 
 $common = @("--user-data-dir=`"$userData`"", '--no-first-run', '--no-default-browser-check', '--disable-session-crashed-bubble', '--autoplay-policy=no-user-gesture-required')
 $screens = @([System.Windows.Forms.Screen]::AllScreens | Sort-Object { -not $_.Primary }, { $_.Bounds.X })
@@ -79,12 +79,12 @@ $failed = $false
 
 # Leaderboard first, so the game ends up in front and has the keyboard.
 Start-Process $browser -ArgumentList ($common + "--app=`"${url}?screen=board`"" + '--window-size=1280,720')
-$board = Wait-Window 'SCOUTED BOARD'
+$board = Wait-Window 'LAST SEEN BOARD'
 if ($board -eq [IntPtr]::Zero) { Write-Host 'The leaderboard window did not open.'; $failed = $true }
 elseif ($screens.Count -gt 1) { if (-not (Show-FullScreen $board $screens[1])) { Write-Host 'Click the leaderboard window and press F11.'; $failed = $true } }
 
 Start-Process $browser -ArgumentList ($common + "--app=`"$url`"" + '--window-size=1280,720')
-$play = Wait-Window 'SCOUTED'
+$play = Wait-Window 'LAST SEEN'
 if ($play -eq [IntPtr]::Zero) { Write-Host 'The game window did not open.'; $failed = $true }
 elseif (-not (Show-FullScreen $play $screens[0])) { Write-Host 'Click the game window and press F11.'; $failed = $true }
 

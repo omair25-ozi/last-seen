@@ -1,6 +1,6 @@
-// Local leaderboard, today's booth stats and the pro benchmark, stored in localStorage (or any
+// Local leaderboard, today's booth stats and an optional pro benchmark, stored in localStorage (or any
 // getItem/setItem store). No network: a second window on the same machine reads the same storage.
-import { STORAGE_PREFIX, DEFAULT_BENCHMARK } from './config.js';
+import { STORAGE_PREFIX } from './config.js';
 import { LEVEL_IDS, levelId } from './levels.js';
 
 export const SCORES_KEY = `${STORAGE_PREFIX}scores`;
@@ -31,9 +31,9 @@ export function isAllowedInitials(str) {
   return s.length === 3 && s === String(str) && !BLOCKED.has(s);
 }
 
-// Highest OVR first, then total raw points, then whoever got there first.
+// Highest score first, then whoever got there first.
 export function sortEntries(entries) {
-  return entries.slice().sort((a, b) => b.o - a.o || b.p - a.p || a.t - b.t);
+  return entries.slice().sort((a, b) => b.s - a.s || a.t - b.t);
 }
 
 // One board per difficulty level; leave seed out for ALL-TIME.
@@ -99,8 +99,9 @@ export function createMemoryStorage() {
   };
 }
 
-// Entry: l level, i initials, o OVR, p raw points, r role key, g [aim, sense, discipline], seed = the day, t time.
-const validEntry = (e) => e && typeof e.i === 'string' && Number.isFinite(e.o) && Number.isFinite(e.p) && Number.isFinite(e.t);
+// Entry: l level, i initials, s score, r title key, m average ms off the beat (minus = early), d average px off,
+// b times baited, seed = the day, t time. m and d are null for a player without a shot or without a shot on time.
+const validEntry = (e) => e && typeof e.i === 'string' && Number.isFinite(e.s) && Number.isFinite(e.t);
 
 export function createLeaderboard(storage) {
   let cacheRaw = null;
@@ -120,11 +121,10 @@ export function createLeaderboard(storage) {
     latest(seed) {
       return load().reduce((a, e) => (e.seed === seed && (!a || e.t >= a.t) ? e : a), null);
     },
-    add({ initials, ovr, points, role, ratings, seed, level = 'normal', t = Date.now() }) {
+    add({ initials, score, title, timingMs = null, readPx = null, baited = 0, seed, level = 'normal', t = Date.now() }) {
       if (!isAllowedInitials(initials)) return null;
       const entry = {
-        l: levelId(level), i: initials, o: ovr, p: Math.max(0, Math.round(points)), r: role,
-        g: [ratings.aim, ratings.sense, ratings.discipline],
+        l: levelId(level), i: initials, s: Math.max(0, Math.round(score)), r: title, m: timingMs, d: readPx, b: baited,
         seed: String(seed), t, id: `${t}-${Math.random().toString(36).slice(2, 8)}`,
       };
       writeJSON(storage, SCORES_KEY, pruneEntries([...load(), entry]));
@@ -136,15 +136,14 @@ export function createLeaderboard(storage) {
   };
 }
 
-// Small per-day totals for the second screen: players, average reaction, and every saved result as one
-// number per level, so "you are #N of M" stays right even after the leaderboard itself has been pruned.
-const rankKey = (ovr, points) => ovr * 1e5 + Math.min(99999, Math.max(0, Math.round(points)));
+// Small per-day totals for the second screen: players, average px off, and every saved score per level,
+// so "you are #N of M" stays right even after the leaderboard itself has been pruned.
 
-// Fills in missing parts. Days written before levels existed hold one plain list: that was NORMAL.
+// Fills in missing or broken parts.
 function fixDay(d) {
-  const out = { players: 0, msSum: 0, msN: 0, updated: 0, ...d };
-  const old = Array.isArray(out.ranks) ? { normal: out.ranks } : out.ranks && typeof out.ranks === 'object' ? out.ranks : {};
-  const saved = out.saved && typeof out.saved === 'object' ? out.saved : { normal: Number(out.saved) || 0 };
+  const out = { players: 0, pxSum: 0, pxN: 0, updated: 0, ...d };
+  const old = out.ranks && typeof out.ranks === 'object' ? out.ranks : {};
+  const saved = out.saved && typeof out.saved === 'object' ? out.saved : {};
   out.ranks = {};
   out.saved = {};
   for (const l of LEVEL_IDS) {
@@ -173,21 +172,20 @@ export function createDayStats(storage) {
   return {
     get(day) {
       const d = fixDay(load().days[day]);
-      return { players: d.players, saved: LEVEL_IDS.reduce((a, l) => a + d.saved[l], 0), reactionMs: d.msN ? Math.round(d.msSum / d.msN) : null };
+      return { players: d.players, saved: LEVEL_IDS.reduce((a, l) => a + d.saved[l], 0), readPx: d.pxN ? Math.round(d.pxSum / d.pxN) : null };
     },
-    addPlayer(day, reactionMs, t = Date.now()) {
+    addPlayer(day, readPx, t = Date.now()) {
       change(day, t, (d) => {
         d.players++;
-        if (Number.isFinite(reactionMs)) { d.msSum += reactionMs; d.msN++; }
+        if (Number.isFinite(readPx)) { d.pxSum += readPx; d.pxN++; }
       });
     },
     // Records a saved result and returns { position, total } on today's board for that level.
-    addSaved(day, level, ovr, points, t = Date.now()) {
+    addSaved(day, level, score, t = Date.now()) {
       return change(day, t, (d) => {
-        const key = rankKey(ovr, points);
         const ranks = d.ranks[level];
-        const position = ranks.filter((k) => k >= key).length + 1; // equal results: the earlier one stays ahead
-        ranks.push(key);
+        const position = ranks.filter((k) => k >= score).length + 1; // equal results: the earlier one stays ahead
+        ranks.push(score);
         if (ranks.length > MAX_RANKS) ranks.splice(0, ranks.length - MAX_RANKS);
         d.saved[level]++;
         return { position, total: d.saved[level] };
@@ -196,9 +194,10 @@ export function createDayStats(storage) {
   };
 }
 
-// The pro row on the card. Booth staff will be able to set a real one in a later task.
+// A real pro's result, once booth staff have stored one: { label, timingMs, readPx, score }. Without it (null) the
+// card shows the PRO BOT, which plays the same reads.
 export function readBenchmark(storage) {
   const v = readJSON(storage, BENCHMARK_KEY, null);
-  if (v && typeof v.label === 'string' && Number.isInteger(v.ovr) && v.ovr >= 0 && v.ovr <= 99) return { label: v.label.slice(0, 40), ovr: v.ovr };
-  return { ...DEFAULT_BENCHMARK };
+  const ok = v && typeof v.label === 'string' && Number.isInteger(v.score) && v.score >= 0 && [v.timingMs, v.readPx].every((n) => n === null || Number.isInteger(n));
+  return ok ? { label: v.label.slice(0, 24), score: v.score, timingMs: v.timingMs, readPx: v.readPx } : null;
 }

@@ -30,7 +30,7 @@ export function createSync({ storage = null, win = null, shared = [] } = {}) {
 
   try {
     if (typeof BroadcastChannel !== 'undefined') {
-      bc = new BroadcastChannel('scouted-v1');
+      bc = new BroadcastChannel('last-seen');
       bc.onmessage = (ev) => deliver(ev.data);
     }
   } catch {
@@ -47,13 +47,13 @@ export function createSync({ storage = null, win = null, shared = [] } = {}) {
     if (!boardWin || boardWin.closed) return;
     const store = {};
     for (const k of shared) store[k] = storage ? storage.getItem(k) : null;
-    try { boardWin.postMessage({ scouted: 'news', msg, store }, win.location.origin); } catch { /* window went away */ }
+    try { boardWin.postMessage({ lastSeen: 'news', msg, store }, win.location.origin); } catch { /* window went away */ }
   }
   function onMessage(ev) {
     const d = ev.data;
     if (!d || ev.origin !== win.location.origin) return;
-    if (d.scouted === 'hello' && ev.source === boardWin) toBoard({ id: `hello-${Date.now()}`, type: 'hello' });
-    else if (d.scouted === 'news' && win.opener && ev.source === win.opener && d.store) {
+    if (d.lastSeen === 'hello' && ev.source === boardWin) toBoard({ id: `hello-${Date.now()}`, type: 'hello' });
+    else if (d.lastSeen === 'news' && win.opener && ev.source === win.opener && d.store) {
       for (const k of shared) if (typeof d.store[k] === 'string' && storage) { try { storage.setItem(k, d.store[k]); } catch { /* full */ } }
       deliver(d.msg);
     }
@@ -71,7 +71,7 @@ export function createSync({ storage = null, win = null, shared = [] } = {}) {
     },
     // The game opened this board window / this board window is ready for news.
     linkBoard(w) { if (embedded(win)) boardWin = w; },
-    hello() { if (win && win.opener) { try { win.opener.postMessage({ scouted: 'hello' }, win.location.origin); } catch { /* not ours */ } } },
+    hello() { if (win && win.opener) { try { win.opener.postMessage({ lastSeen: 'hello' }, win.location.origin); } catch { /* not ours */ } } },
     on(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);

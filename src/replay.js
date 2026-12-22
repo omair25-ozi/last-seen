@@ -1,0 +1,130 @@
+// The TRUTH REPLAY on the result card: the arena with every hidden path and every shot, landing one after another.
+// It only reads the report. t = seconds since the replay started; anything past the end draws the finished picture.
+import { W, H, TOP_BAR, REPLAY_TIME } from './config.js';
+import { hiddenPath } from './smoke.js';
+import { SKY, WHITE, TAU, BAND_COLOR, clamp01, easeOut, pop, paintArena } from './art.js';
+import { skinCanvases, skinContext, skinName } from './skin.js';
+
+const TOP = TOP_BAR;                      // the arena without the space for the HUD
+export const REPLAY_W = 1068, REPLAY_H = Math.round((REPLAY_W * (H - TOP)) / W);
+const LEGEND = [['head', 'HEADSHOT'], ['hit', 'HIT'], ['close', 'CLOSE'], ['miss', 'MISS'], ['early', 'EARLY'], ['bait', 'BAITED']];
+
+// An X for a shot on time, a ring for one before NOW: the bands differ in more than colour.
+function mark(g, x, y, band, k) {
+  const r = 17 * k;
+  g.lineCap = 'round';
+  for (const [w, color] of [[17, 'rgba(3,7,20,0.85)'], [8, BAND_COLOR[band]]]) {
+    g.strokeStyle = color;
+    g.lineWidth = w;
+    g.beginPath();
+    if (band === 'early' || band === 'bait') g.arc(x, y, r, 0, TAU);
+    else { g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); }
+    g.stroke();
+  }
+}
+
+export class Replay {
+  constructor(canvas, makeCanvas) {
+    this.canvas = canvas;
+    canvas.width = REPLAY_W;
+    canvas.height = REPLAY_H;
+    this.g = skinContext(canvas.getContext('2d'));
+    this.floor = skinCanvases(makeCanvas)();
+    this.skin = null;
+    this.items = [];
+    this.last = -1;
+  }
+
+  load(reads) {
+    this.items = reads.map((r) => ({ r, path: hiddenPath(r.read, r.enterAt, r.truthAt) }));
+    this.last = -1;
+  }
+
+  _space(g) { g.setTransform(REPLAY_W / W, 0, 0, REPLAY_W / W, 0, (-TOP * REPLAY_W) / W); }
+
+  _floor() {
+    if (this.skin === skinName()) return;
+    this.skin = skinName();
+    this.floor.width = REPLAY_W;
+    this.floor.height = REPLAY_H;
+    const f = this.floor.getContext('2d');
+    this._space(f);
+    paintArena(f);
+  }
+
+  draw(t) {
+    const n = this.items.length;
+    const end = REPLAY_TIME + 0.5;
+    t = Math.max(0, Math.min(t, end));
+    if (t === this.last && this.skin === skinName()) return; // finished: nothing moves
+    this.last = t;
+    this._floor();
+    const { g } = this;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = 1;
+    g.drawImage(this.floor, 0, 0);
+    this._space(g);
+    this.items.forEach(({ r, path }, i) => {
+      const age = t - (i * REPLAY_TIME) / n;
+      if (age <= 0) return;
+      this._item(r, path, age);
+    });
+    this._legend();
+  }
+
+  _item(r, path, age) {
+    const { g } = this;
+    const color = BAND_COLOR[r.band];
+    const k = easeOut(age / 0.2);
+    const upTo = Math.max(1, Math.round((path.length - 1) * k));
+    g.save();
+    g.lineJoin = 'round';
+    g.lineCap = 'round';
+    for (const [w, c, a] of [[12, 'rgba(3,7,20,0.8)', 1], [6, color, 0.9]]) {
+      g.globalAlpha = a;
+      g.strokeStyle = c;
+      g.lineWidth = w;
+      g.beginPath();
+      for (let j = 0; j <= upTo; j++) g.lineTo(path[j].x, path[j].y);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    if (k >= 1 || age > 0.2) {
+      const u = clamp01((age - 0.2) / 0.12);
+      if (r.error !== null) {              // how far off
+        g.strokeStyle = 'rgba(255,255,255,0.75)';
+        g.lineWidth = 3;
+        g.setLineDash([9, 9]);
+        g.beginPath(); g.moveTo(r.tx, r.ty); g.lineTo(r.tx + (r.x - r.tx) * u, r.ty + (r.y - r.ty) * u); g.stroke();
+        g.setLineDash([]);
+      }
+      g.fillStyle = 'rgba(3,7,20,0.85)';   // the enemy at NOW
+      g.beginPath(); g.arc(r.tx, r.ty, 19, 0, TAU); g.fill();
+      g.fillStyle = WHITE;
+      g.beginPath(); g.arc(r.tx, r.ty, 13, 0, TAU); g.fill();
+      if (r.x !== null) mark(g, r.x, r.y, r.band, 0.4 + 0.6 * pop(age / 0.32));
+    }
+    g.restore();
+  }
+
+  _legend() {
+    const { g } = this;
+    g.fillStyle = 'rgba(4,9,26,0.8)';
+    g.fillRect(0, H - 66, W, 66);
+    g.font = '700 44px Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Segoe UI", system-ui, sans-serif';
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    let x = 46;
+    g.fillStyle = WHITE;
+    g.beginPath(); g.arc(x, H - 33, 13, 0, TAU); g.fill();
+    g.fillStyle = SKY;
+    g.fillText('ENEMY AT NOW', x + 32, H - 30);
+    x += 400;
+    for (const [band, name] of LEGEND) {
+      mark(g, x, H - 33, band, 0.75);
+      g.fillStyle = BAND_COLOR[band];
+      g.fillText(name, x + 32, H - 30);
+      x += 84 + name.length * 27;
+    }
+  }
+}

@@ -1,12 +1,15 @@
-// Skins change colours, drawings and role names. Rules, scores and the leaderboard never look at them.
+// Skins change colours, drawings and title names. Rules, scores and the leaderboard never look at them.
 //   default   the normal look
-//   debug     DEBUG MODE: purple, pink and orange; the targets and the enemy are bugs, the smoke is code
+//   debug     DEBUG MODE: purple, pink and orange; the enemy is a bug, the smoke is code
 import { STORAGE_PREFIX } from './config.js';
-import { ROLES } from './ratings.js';
+import { TITLES } from './results.js';
 
 export const SKIN_KEY = `${STORAGE_PREFIX}skin`;
 export const SKIN_NAMES = ['default', 'debug'];
-const DEBUG_ROLES = { aim: 'HOTFIXER', sense: 'ARCHITECT', discipline: 'CODE REVIEWER', flex: 'FULL STACK' };
+const DEBUG_TITLES = {
+  trigger: 'FORCE PUSHER', cold: 'STILL COMPILING', reader: 'LOG READER', metronome: 'CRON JOB',
+  bloomer: 'SLOW BOOT', patient: 'CODE REVIEWER', chaser: 'BUG CHASER',
+};
 
 let current = 'default';
 export const skinName = () => current;
@@ -15,7 +18,7 @@ export function useSkin(name) {
   current = skinId(name);
   return current;
 }
-export const roleName = (role) => (current === 'debug' ? DEBUG_ROLES : ROLES)[role] || '';
+export const titleName = (id) => (current === 'debug' ? DEBUG_TITLES : TITLES)[id] || '';
 
 // ---------- colours: every blue moves to violet and every orange to pink-orange, brightness unchanged ----------
 function moveHue(h) {

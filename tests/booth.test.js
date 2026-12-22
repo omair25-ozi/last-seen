@@ -62,7 +62,7 @@ test('the recorder loads and does nothing when MediaRecorder is missing', () => 
   assert.equal(rec.due(5), true, 'the game draws every frame as usual');
   assert.doesNotThrow(() => { rec.frame(5); rec.stop(); rec.stop(); });
   assert.deepEqual(changes, []);
-  assert.match(clipName(new Date(2026, 11, 22, 7, 5, 9)), /^scouted-clip-20261222-070509\.webm$/);
+  assert.match(clipName(new Date(2026, 11, 22, 7, 5, 9)), /^last-seen-clip-20261222-070509\.webm$/);
 });
 
 test('autobot plays N full sessions through the normal booth flow', () => {
@@ -122,8 +122,8 @@ test('initials placeholder: "_ _ _" until letters are typed, on both screens', (
   tickFor(app, CARD_DONE - 0.2);
   assert.equal(cards().length, 0, 'the second screen does not spoil the reveal');
   tickFor(app, 0.4);
-  const { level, ovr, role, ratings: g } = app.report;
-  assert.deepEqual(cards(), [{ l: level, o: ovr, r: role, g: [g.aim, g.sense, g.discipline] }]);
+  const { level, score, title, timingMs, readPx, baited } = app.report;
+  assert.deepEqual(cards(), [{ l: level, s: score, r: title, m: timingMs, d: readPx, b: baited }]);
   app.skipInitials();
   assert.equal(cards().at(-1), null, 'a skipped card disappears again');
 });
@@ -152,8 +152,8 @@ test('embedded page (itch.io): news reaches the board window by postMessage, fro
     a.setItem('scores', '[1,2]');
     from.post('score', {});
     assert.deepEqual([got, b.getItem('scores')], [['hello', 'score'], '[1,2]']);
-    deliver(board, {})({ scouted: 'news', msg: { id: 'x', type: 'score' }, store: { scores: '[666]' } }, 'https://game.test');
-    deliver(board, game)({ scouted: 'news', msg: { id: 'y', type: 'score' }, store: { scores: '[666]' } }, 'https://other.test');
+    deliver(board, {})({ lastSeen: 'news', msg: { id: 'x', type: 'score' }, store: { scores: '[666]' } }, 'https://game.test');
+    deliver(board, game)({ lastSeen: 'news', msg: { id: 'y', type: 'score' }, store: { scores: '[666]' } }, 'https://other.test');
     assert.equal(b.getItem('scores'), '[1,2]', 'strangers are ignored');
     from.close();
     to.close();
@@ -163,12 +163,12 @@ test('embedded page (itch.io): news reaches the board window by postMessage, fro
 });
 
 test('npm run package: a zip with the game as index.html at its root', async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), 'scouted-web-'));
+  const dir = await mkdtemp(join(tmpdir(), 'last-seen-web-'));
   try {
     const { page, zipPath } = await packageWeb({ outDir: dir, quiet: true });
     const html = await readFile(page);
     const z = await readFile(zipPath);
-    assert.match(html.toString('utf8'), /<title>SCOUTED<\/title>/);
+    assert.match(html.toString('utf8'), /<title>LAST SEEN<\/title>/);
     const end = z.length - 22;
     assert.equal(z.readUInt32LE(end), 0x06054b50);
     assert.equal(z.readUInt16LE(end + 10), 1, 'one file');

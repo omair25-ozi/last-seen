@@ -1,13 +1,13 @@
-# SCOUTED
+# LAST SEEN
 
-**Get scouted in 90 seconds.**
+**The enemy ran into the smoke. Where are they NOW?**
 
-SCOUTED is an esports booth game. A fan walks up, clicks once, and plays three 25-second mouse-only drills.
-Then they get a pro-style **scouting card**: three ratings, an overall rating out of 99, a role and a tier.
-They add three initials, their card goes on the live leaderboard on a second screen, and the game resets
-itself for the next fan.
+LAST SEEN is a mouse-only shooter for an esports booth, with one rule. You watch an enemy run. Smoke swallows it. 3, 2, 1:
+shoot where the enemy is **now**. After nine reads the card shows the truth: where every enemy really went, where you shot, how
+far off you were and how close to the beat. Three initials put you on the live leaderboard on a second screen, and the game
+resets itself for the next fan.
 
-Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Version 2.2 (v1 was "Last Seen").
+Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Version 3.
 
 > Fan-made booth game. Not affiliated with or endorsed by Cloud9 or JetBrains.
 > All art and sound is original and made in code. No third-party game names, maps, characters or assets are used.
@@ -16,15 +16,19 @@ Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Versio
 
 ## How it plays
 
-Controls: **mouse only, left click.** Each drill opens with one icon, one word and up to four small words.
-There is no tutorial to read: on a fan's first run a ghost hand plays each drill for 3 seconds (WATCH), then it is
-YOUR TURN. Any click skips the demo, and PLAY AGAIN leaves the demos out.
+Controls: **mouse only, left click.** There is no tutorial to read. On a fan's first run a ghost hand plays one read (WATCH), then
+it is YOUR TURN. Any click skips the demo, and PLAY AGAIN leaves it out. A first run takes about 78 seconds with the demo.
 
-| Drill | On screen | What it measures |
-|---|---|---|
-| **FLICK** | CLICK THE TARGETS | **AIM**: reaction, accuracy, headshot share. Targets shrink (60 to 34 px) and die faster (2.0 to 1.0 s) |
-| **READ THE SMOKE** | SHOOT WHERE IT IS | **GAME SENSE**: an enemy runs into smoke, 3-2-1, shoot where it is *now*. Five reads: ghost visible, fainter ghost, hidden, one that brakes, one that turns. A click up to 0.15 s before NOW still counts |
-| **HOLD** | SHOOT ONLY REAL PEEKS | **DISCIPLINE**: shadows, footsteps and shoulder jiggles try to bait a shot. Only a full peek counts |
+| Wave | What the enemy does in the smoke |
+|---|---|
+| **1** | Runs straight on, faster each time. In the first reads it shimmers through the smoke |
+| **2** | Brakes and stops, turns off once, or **doubles back**. Each has a fair hint: footprints that bunch up, or a ripple where it is now heading |
+| **3** | A mix, plus **decoys**: a hollow runner without a weapon bursts out during 3-2-1. Shoot it and you were BAITED. The real enemy is still in there |
+
+- One shot per read: HEADSHOT (under 30 px off), HIT (60), CLOSE (120), MISS. Before NOW is TOO EARLY, after the window TOO LATE.
+  A click up to 0.15 s before NOW still counts.
+- A read is worth up to 1000 points: 850 for the place, 150 for the beat. Three good reads in a row start a streak: x1.1, rising to
+  x1.5 at most. A perfect run on NORMAL is 11,500.
 
 **Difficulty**
 
@@ -32,25 +36,30 @@ One click anywhere on the title screen starts NORMAL. Two buttons below start EA
 
 | | EASY | NORMAL | PRO |
 |---|---|---|---|
-| FLICK target life | 2.6 to 1.4 s | 2.0 to 1.0 s | 1.4 to 0.7 s |
-| FLICK target radius | 70 to 44 px | 60 to 34 px | 50 to 26 px |
-| SMOKE count beat / shot window | 0.9 s / 1.3 s | 0.75 s / 1.0 s | 0.6 s / 0.8 s |
-| SMOKE ghost shown on | reads 1-3 | reads 1-2 | read 1 |
-| HOLD fakes | about 25% | about 40% | about 50% |
-| HOLD real peek stays up | 1.0 to 0.7 s | 0.7 to 0.45 s | 0.55 to 0.4 s |
-| Rating curve, so the same player gets about the same OVR | a little stricter | - | a little kinder |
+| Count beat / shot window | 0.9 s / 1.3 s | 0.75 s / 1.0 s | 0.6 s / 0.8 s |
+| Enemy shimmers through the smoke | reads 1-3 | reads 1-2 | read 1 |
+| Score multiplier, so the same player gets about the same score | 0.98 | 1 | 1.02 |
 
 Each level has its own leaderboard, and the card carries a level badge.
 
 **The card**
 
-- OVR = rounded mean of the three ratings (each 0-99).
-- Role: highest rating wins. AIM = ENTRY FRAGGER, GAME SENSE = SHOT CALLER, DISCIPLINE = ANCHOR.
-  If the ratings are within 8 of each other: FLEX.
-- Tier: 0-49 ROOKIE, 50-69 RANKED, 70-84 SEMI-PRO, 85-99 PRO PROSPECT.
-- Real stats: reaction (from seeing a target to hitting it, FLICK and HOLD), FLICK accuracy, average smoke error
-  (with "3/5 on time" when some shots were too early or too late), times baited.
-- One line against a pro benchmark. It is a **placeholder** ("SAMPLE PRO", 88 OVR), not a real player's score.
+- The **truth replay**: all nine hidden paths and all nine shots, landing one after another in three seconds. A click skips it.
+- **TIMING**: average time off the beat over all shots, for example "38 ms early". **READ**: average distance from the enemy over the
+  shots that were on time, for example "SHARP 41 px". **SCORE**, and BAITED if it happened.
+- One title with the reason in your own numbers. The first rule that fits wins:
+
+| Title | Rule |
+|---|---|
+| TRIGGER HAPPY | 3 or more shots before NOW |
+| COLD FEET | 3 or more reads without a shot |
+| SMOKE READER | 45 px or less off on average, at least 7 shots on time |
+| METRONOME | 65 ms or less from the beat on average, at least 7 shots on time |
+| LATE BLOOMER | a weak wave 1 and a better wave 3 |
+| PATIENT | every shot of wave 3 on time, no decoy taken |
+| GHOST CHASER | everybody else: shows the closest read |
+
+- One line shows what the **PRO BOT** scored: a simulated player that really plays the same nine reads. It is not a real pro.
 
 ---
 
@@ -62,20 +71,21 @@ monitor the leaderboard opens as a window you can drag. Staff guide in 8 steps: 
 
 **By hand, any system:**
 
-1. On any machine with Node 20+: `node build.mjs`. This writes **`dist/scouted.html`**: one file with
+1. On any machine with Node 20+: `node build.mjs`. This writes **`dist/last-seen.html`**: one file with
    everything inside. No server, no internet.
 2. **One screen:** copy that file to the booth laptop and double-click it (tested in Chrome). Click
    **FULL SCREEN** (or press F).
 3. **Two screens:** click **2ND SCREEN** on the title screen (or press B). Drag the new window to the second
    monitor and press F11. Both windows must be opened from the same file in the same browser.
 
-**The second screen** shows today's NORMAL top 10, PRO TOP 3, the latest card (with "TYPE YOUR INITIALS" while the player
-is still typing), what is being played right now, today's player count and today's average reaction.
+**The second screen** shows today's NORMAL top 10, PRO TOP 3, the latest run (with "TYPE YOUR INITIALS" while the player
+is still typing), the wave being played right now, today's player count and how many px off they are on average. When somebody
+takes first place on any level, a **NEW #1** banner crosses the screen.
 
 **Between players nothing needs doing:**
 
 - the card returns to the title screen after 20 seconds without input,
-- a run with no click for 12 seconds during a drill is dropped and nothing is saved,
+- a run with no click and no mouse movement for 18 seconds is dropped and nothing is saved,
 - the TODAY board starts fresh at midnight by itself.
 
 **Operator panel:** built as a separate task and not in this version. The functions it calls are ready in
@@ -85,39 +95,40 @@ is still typing), what is being played right now, today's player count and today
 |---|---|
 | Ctrl+Shift+R | Start recording a clip; again to stop and save it |
 | Ctrl+Shift+B, or B | Open the leaderboard window |
-| Ctrl+Shift+K | Switch to **DEBUG MODE** and back: purple look, bugs as targets, smoke full of code, developer role names. Scores and boards stay the same |
+| Ctrl+Shift+K | Switch to **DEBUG MODE** and back: purple look, a bug as the enemy, smoke full of code, developer titles. Scores and boards stay the same |
 | M / F | Music on or off / full screen |
 
 (While initials are being typed, single letters are just letters.) Browsers allow sound only after the first click on the
 page; `start-booth.bat` allows it from the start.
 
 **Recording clips:** Ctrl+Shift+R, or add `?rec=1` to the address to start with the first click. The clip is a
-1920 x 1080 webm with the game's sound and saves as `scouted-clip-<time>.webm`. The red dot is not in the clip. Stop it before
+1920 x 1080 webm with the game's sound and saves as `last-seen-clip-<time>.webm`. The red dot is not in the clip. Stop it before
 closing the window, or the clip is lost. `?screen=board&rec=1` records the second screen, without sound.
 
-**Same drills for everyone (tournaments):** add `?seed=finals` (any word) to the address. Everyone then gets
-identical drills and that seed has its own board. Without it, each player gets a new sequence, so people in
-the queue cannot learn the fakes by watching.
+**The name of the event on the card:** add `?event=City+Games` to the address. Without it the card says FAN BOOTH.
 
-**Clearing the leaderboard:** scores live in the browser's localStorage under keys starting `scouted.v1.`.
+**Same reads for everyone (tournaments):** add `?seed=finals` (any word) to the address. Everyone then gets
+identical reads and that seed has its own board. Without it, each player gets a new sequence, so people in
+the queue cannot learn it by watching.
+
+**Clearing the leaderboard:** scores live in the browser's localStorage under keys starting `lastseen.`.
 
 ---
 
 ## Built for a full booth day
 
-`?autobot=1000` makes a bot play 1000 full sessions in the browser, about 110 times faster than real time, with every
-screen drawn: title, three drills, card, initials, leaderboard, title. It uses its own storage, so booth scores are safe.
+`?autobot=500` makes a bot play 500 full sessions in the browser, about 130 times faster than real time, with every screen
+drawn: title, nine reads, card, initials, leaderboard, title. It uses its own storage, so booth scores are safe.
 
-![Heap size and frame rate over 1000 sessions](docs/soak-chart.svg)
+![Heap size and frame rate over 500 sessions](docs/soak-chart.svg)
 
-Measured in headless Chrome 159 on a laptop with integrated graphics: 32.8 hours of play in 18 minutes, 0 errors. The heap after
-clean-up was 2.4 MB at session 100 and 2.6 MB at session 1000. The average was 81 to 138 fps in every stretch of 50 sessions. After
-the first 50 sessions the slowest second ran at 57 fps; at start-up there was one pause of 1.6 s while the browser itself loaded.
-Raw numbers: [docs/soak-report.json](docs/soak-report.json).
+Measured in headless Chrome 159 on a laptop with integrated graphics: 14.3 hours of play in 7 minutes, 0 errors. The heap after
+clean-up was 2.6 MB at session 100 and 2.9 MB at session 500. The average was 123 to 137 fps in every stretch of 50 sessions, and the
+slowest second ran at 101 fps. Raw numbers: [docs/soak-report.json](docs/soak-report.json).
 
-Repeat it: open `dist/scouted.html?autobot=1000` in Chrome started with `--enable-precise-memory-info` (without it Chrome rounds
+Repeat it: open `dist/last-seen.html?autobot=500` in Chrome started with `--enable-precise-memory-info` (without it Chrome rounds
 the memory numbers), press **Download soak-report.json** at the end, put the file in `docs/` and run `npm run chart`.
-`npm run soak` does the same 1000 sessions in Node, without real drawing.
+`npm run soak` does the same 500 sessions in Node, without real drawing.
 
 ---
 
@@ -128,24 +139,22 @@ No dependencies. Node 20 or newer (tested on Node 24).
 ```bash
 node serve.mjs                  # dev server: http://127.0.0.1:5173 (ES modules need http, not file://)
 node --test "tests/*.test.js"   # or: npm test
-node build.mjs                  # single offline file: dist/scouted.html
-npm run soak                    # 1000 bot sessions in Node
-npm run package                 # release/web/index.html and release/scouted-web.zip (GitHub Pages, itch.io)
+node build.mjs                  # single offline file: dist/last-seen.html
+npm run soak                    # 500 bot sessions in Node
+npm run package                 # release/web/index.html and release/last-seen-web.zip (GitHub Pages, itch.io)
 ```
 
 | File | What it does |
 |---|---|
-| `src/config.js` | Shared constants: 1920 x 1080 stage, timings, drill names |
-| `src/flick.js`, `src/smoke.js`, `src/hold.js` | The three drills, as pure seeded logic |
-| `src/levels.js` | EASY, NORMAL, PRO: every number that differs |
-| `src/session.js` | One run: intro, ghost demo, 3-2-1-GO, drill, for each drill |
-| `src/demo.js` | The 3-second ghost demos |
-| `src/ratings.js` | Ratings, OVR, role, tier |
-| `src/bots.js` | Simulated players: calibrate the ratings, play the attract demo |
+| `src/smoke.js` | The game: the nine reads, enemy and decoy movement, shots, points and streaks, as pure seeded logic |
+| `src/levels.js`, `src/config.js` | EASY, NORMAL, PRO; shared timings and the 1920 x 1080 stage |
+| `src/session.js`, `src/demo.js` | One run from intro to result; the ghost demo |
+| `src/results.js`, `src/replay.js` | TIMING, READ and the titles; the truth replay |
+| `src/bots.js` | Simulated players: calibrate the scoring, play the attract footage and the PRO BOT line |
 | `src/app.js` | Booth state machine: attract, play, card, initials, idle and walk-away resets |
-| `src/leaderboard.js` | Local leaderboard, day stats, bad-word filter, storage caps, pro benchmark |
+| `src/leaderboard.js` | Local leaderboard, day stats, bad-word filter, storage caps, optional pro benchmark |
 | `src/sync.js`, `src/board.js` | Messages between windows; the second screen |
-| `src/render.js`, `src/art.js`, `src/cardfx.js` | Scenes and effects; the painted art; sparks and confetti on the card |
+| `src/render.js`, `src/art.js`, `src/cardfx.js` | Scenes and effects; the painted art; confetti on the card |
 | `src/audio.js`, `src/music.js` | WebAudio sounds and mixer; the music loop |
 | `src/operator-hooks.js` | What booth staff can trigger, and the keyboard shortcuts |
 | `src/recorder.js` | Clip recorder |
@@ -154,7 +163,7 @@ npm run package                 # release/web/index.html and release/scouted-web
 | `tools/` | Web package, Node soak run, soak chart |
 | `src/ui.js`, `src/input.js`, `src/main.js` | Card and initials, mouse, browser entry point |
 
-Everything a drill does advances through `update(dt)` from a seed: no timers, no DOM. That is how the tests
+Everything in a run advances through `update(dt)` from a seed: no timers, no DOM. That is how the tests
 play thousands of sessions, and results are measured in stage pixels, so they do not depend on the monitor.
 
 Test results, the bot table and soak numbers are in [BUILD_LOG.md](BUILD_LOG.md). How JetBrains tools were used:
@@ -162,7 +171,7 @@ Test results, the bot table and soak numbers are in [BUILD_LOG.md](BUILD_LOG.md)
 
 ## Known limits
 
-- Ratings are calibrated against simulated players, not yet against real ones.
+- Scores and titles are calibrated against simulated players, not yet against real ones.
 - The bad-word filter is a short fixed list of 3-letter strings.
 - The leaderboard is local to one browser on one machine (by design: no network).
 - Built for a mouse. Touch is not supported or tested.

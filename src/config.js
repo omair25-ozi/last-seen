@@ -1,36 +1,29 @@
 // Shared constants. All distances are design pixels: the game is laid out on a 1920 x 1080 stage and
-// scaled to the real screen, so logic, ratings and tests never depend on the monitor.
+// scaled to the real screen, so logic, scores and tests never depend on the monitor.
 
-export const STORAGE_PREFIX = 'scouted.v1.';
+export const STORAGE_PREFIX = 'lastseen.';
 
 export const W = 1920;
 export const H = 1080;
 export const TOP_BAR = 100;       // height of the play HUD; nothing clickable appears under it
 
-// Session pacing (seconds)
-export const INTRO_TIME = 1.4;    // icon + one word + max 4 small words
-export const COUNT_TIME = 0.9;    // 3 - 2 - 1 - GO
-export const COUNT_BEATS = 4;
-export const OUTRO_TIME = 0.8;    // short beat so the last hit can land before the next card
-export const DEMO_TIME = 3;       // wordless ghost demo before each drill, first run only
-export const TURN_TIME = 0.6;     // YOUR TURN
-export const WIPE_TIME = 0.3;     // wipe between drills, half on each side of the cut
-export const DRILLS = ['flick', 'smoke', 'hold'];
-export const DRILL_INFO = {
-  flick: { name: 'FLICK', hint: 'CLICK THE TARGETS', live: 'FLICK' },
-  smoke: { name: 'READ THE SMOKE', hint: 'SHOOT WHERE IT IS', live: 'SMOKE' },
-  hold: { name: 'HOLD', hint: 'SHOOT ONLY REAL PEEKS', live: 'HOLD' },
-};
+// Session pacing (seconds). The game's only 3-2-1 is the one you shoot on, so a run starts without a countdown.
+export const INTRO_TIME = 1.6;    // LAST SEEN + the one question
+export const DEMO_TIME = 5;       // wordless ghost demo, first run only
+export const TURN_TIME = 0.8;     // YOUR TURN
+export const WAVE_TIME = 2;       // "WAVE 2" between waves
+export const OUTRO_TIME = 0.8;    // short beat after the last read
+export const HERO_TIME = 5;       // title picture between two rounds of attract footage
+export const WIPE_TIME = 0.3;     // wipe into and out of the run, half on each side of the cut
 
 // Booth behaviour (seconds)
 export const RESULTS_IDLE = 20;   // no input on the card -> attract
-export const ABANDON_IDLE = 12;   // no click during a drill -> attract, nothing saved
+export const ABANDON_IDLE = 18;   // no click and no mouse movement during the run -> attract, nothing saved. Longer than two shots can be apart
 
-// Scouting card reveal (seconds from the card appearing)
-export const CARD_BARS = [0.5, 1.3, 2.1]; // when each bar starts to fill
-export const CARD_BAR_FILL = 0.65;
-export const CARD_OVR = 3.0;      // the big number lands
-export const CARD_DONE = 3.8;     // initials entry opens
+// Result card (seconds from the card appearing)
+export const REPLAY_START = 0.5;  // the truth replay starts ...
+export const REPLAY_TIME = 3;     // ... and shows all reads in this time
+export const CARD_SCORE = 3.7;    // title and numbers land
+export const CARD_DONE = 4.3;     // initials entry opens
 
-// Placeholder until booth staff can set a real pro score (later task).
-export const DEFAULT_BENCHMARK = { label: 'SAMPLE PRO (placeholder)', ovr: 88 };
+export const DEFAULT_EVENT = 'FAN BOOTH'; // printed on the card; ?event=NAME changes it

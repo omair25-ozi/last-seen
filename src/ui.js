@@ -1,24 +1,19 @@
-// DOM overlays on the 1920 x 1080 stage: attract text, scouting card, initials, leaderboard.
+// DOM overlays on the 1920 x 1080 stage: attract text, result card, initials, leaderboard.
 // Every listener is attached once at boot (event delegation), so playing many games adds nothing.
-import { RESULTS_IDLE, CARD_BARS, CARD_BAR_FILL, CARD_OVR } from './config.js';
-import { roleName, skinName } from './skin.js';
+import { RESULTS_IDLE, REPLAY_START, CARD_SCORE } from './config.js';
+import { titleName, skinName } from './skin.js';
+import { num, timingText, readText } from './results.js';
+import { Replay } from './replay.js';
 import { LEVELS } from './levels.js';
 import { CardFx } from './cardfx.js';
 
-const OVR_COUNT = 0.75;                 // seconds the OVR number counts up before it lands
-const CONFETTI_OVR = 70;                // SEMI-PRO and above
+const COUNT_UP = 0.75;                  // seconds the score counts up before it lands
+const CONFETTI_PERCENT = 60;            // of the best possible score
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const BARS = [['aim', 'AIM'], ['sense', 'GAME SENSE'], ['discipline', 'DISCIPLINE']];
-
-// One emblem per role, drawn here so nothing is downloaded.
-const EMBLEMS = {
-  aim: '<circle cx="50" cy="50" r="27"/><path d="M50 8v26M50 66v26M8 50h26M66 50h26"/><circle cx="50" cy="50" r="4" fill="currentColor"/>',
-  sense: '<path d="M8 50Q50 8 92 50Q50 92 8 50Z"/><circle cx="50" cy="50" r="15"/><circle cx="50" cy="50" r="4" fill="currentColor"/>',
-  discipline: '<circle cx="50" cy="20" r="10"/><path d="M50 30v58M30 44h40M14 58q4 30 36 30q32 0 36-30"/>',
-  flex: '<path d="M50 8L92 50L50 92L8 50Z"/><path d="M50 30L70 50L50 70L30 50Z"/>',
-};
-export const emblem = (role) => `<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">${EMBLEMS[role] || EMBLEMS.flex}</svg>`;
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+// '2026-12-22' -> '22 DEC 2026'
+export const dateText = (day) => { const [y, m, d] = day.split('-').map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
 
 // Initials on a card: "_ _ _" while empty, "O _ _" while typing, "OMR" when done.
 export const iniText = (letters = '') => (letters.length < 3 ? [0, 1, 2].map((i) => letters[i] || '_').join(' ') : letters);
@@ -28,8 +23,8 @@ export function listRows(entries, n, markId, markClass) {
   for (let i = 0; i < n; i++) {
     const e = entries[i];
     html += e
-      ? `<li class="${e.id === markId ? markClass : ''}"><span class="pos">${i + 1}</span><span class="ini">${esc(e.i)}</span><span class="role">${roleName(e.r)}</span><span class="ovr">${e.o}</span></li>`
-      : `<li class="empty"><span class="pos">${i + 1}</span><span class="ini">---</span><span class="role"></span><span class="ovr">-</span></li>`;
+      ? `<li class="${e.id === markId ? markClass : ''}"><span class="pos">${i + 1}</span><span class="ini">${esc(e.i)}</span><span class="role">${titleName(e.r)}</span><span class="score">${num(e.s)}</span></li>`
+      : `<li class="empty"><span class="pos">${i + 1}</span><span class="ini">---</span><span class="role"></span><span class="score">-</span></li>`;
   }
   return html;
 }
@@ -38,7 +33,7 @@ export function listRows(entries, n, markId, markClass) {
 export function miniRows(entries, n = 3) {
   return Array.from({ length: n }, (_, i) => {
     const e = entries[i];
-    return `<li class="${e ? '' : 'empty'}"><i>${i + 1}</i><span>${e ? esc(e.i) : '---'}</span><b>${e ? e.o : '-'}</b></li>`;
+    return `<li class="${e ? '' : 'empty'}"><i>${i + 1}</i><span>${e ? esc(e.i) : '---'}</span><b>${e ? num(e.s) : '-'}</b></li>`;
   }).join('');
 }
 
@@ -58,6 +53,11 @@ export function createUI({ doc, win, app, audio, reduced = false, onBoard = () =
     el.keys.appendChild(b);
   }
   const fx = new CardFx($('cardfx'));
+  const picture = doc.createElement('canvas'); // the truth replay; one canvas for the whole day
+  picture.id = 'replay';
+  picture.className = 'replay';
+  const replay = new Replay(picture, () => doc.createElement('canvas'));
+  replay.draw(0);                        // paints the floor now instead of when the first card appears
   let live = null;                       // parts of the current card that animate
   let idleText = '';
   let boardWin = null;
@@ -71,41 +71,32 @@ export function createUI({ doc, win, app, audio, reduced = false, onBoard = () =
       const top = app.topScores({ tab: 'day', level: 'normal', n: 5 });
       el.protop.innerHTML = miniRows(app.topScores({ tab: 'day', level: 'pro', n: 3 }));
       el.ticker.innerHTML = top.length
-        ? top.map((e, i) => `<li><i>${i + 1}</i>${esc(e.i)}<b>${e.o}</b></li>`).join('')
+        ? top.map((e, i) => `<li><i>${i + 1}</i>${esc(e.i)}<b>${num(e.s)}</b></li>`).join('')
         : '<li>BE THE FIRST ON THE BOARD</li>';
     }
   }
 
   function onCard({ report: r }) {
-    const best = Math.max(r.ratings.aim, r.ratings.sense, r.ratings.discipline);
-    const st = r.stats;
-    const stat = (v, unit, name, note = '') => `<div><b>${v === null ? '-' : v + unit}${note}</b><span>${name}</span></div>`;
-    const onTime = st.smokeOnTime < st.smokeReads ? `<small>${st.smokeOnTime}/${st.smokeReads} on time</small>` : '';
-    const diff = r.ovr - r.benchmark.ovr;
+    const tile = (cls, name, text) => `<div class="${cls}"><span>${name}</span><b>${text}</b></div>`;
+    const pro = r.benchmark;
     el.report.innerHTML = `
-      <div class="c-top"><b>SCOUTED</b><span>SCOUTING CARD</span><em class="badge ${r.level}">${LEVELS[r.level].name}</em></div>
+      <div class="c-top"><b>LAST SEEN</b><span>${esc(r.event)} &nbsp; ${dateText(r.date)}</span><em class="badge ${r.level}">${LEVELS[r.level].name}</em></div>
+      <div class="c-pic"></div>
       <div class="c-head">
-        <div class="c-ovr"><b>0</b><span>OVR</span></div>
-        <div class="c-who">
-          <div class="c-ini blank">_ _ _</div>
-          <div class="c-hint">TYPE YOUR INITIALS</div>
-          <div class="c-late"><div class="c-role">${roleName(r.role)}</div><div class="c-tier">${r.tier}</div></div>
-        </div>
-        <div class="c-emblem c-late">${emblem(r.role)}</div>
+        <div class="c-late"><div class="c-title">${titleName(r.title)}</div><div class="c-why">${esc(r.reason)}</div></div>
+        <div class="c-who"><div class="c-ini blank">_ _ _</div><div class="c-hint">TYPE YOUR INITIALS</div></div>
       </div>
-      <div class="bars">${BARS.map(([k, name]) => `<div class="bar ${r.role !== 'flex' && r.ratings[k] === best ? 'top' : ''}"><span>${name}</span><div class="track"><div class="fill"></div></div><b>0</b></div>`).join('')}</div>
-      <div class="c-stats">${stat(st.reactionMs, ' ms', 'REACTION')}${stat(st.accuracy, '%', 'ACCURACY')}${stat(st.smokeError, ' px', 'SMOKE ERROR', onTime)}${stat(st.baited, '', st.baited === 1 ? 'TIME BAITED' : 'TIMES BAITED')}</div>
-      <div class="c-pro"><span>PRO BENCHMARK: ${esc(r.benchmark.label)}</span><b>${r.benchmark.ovr} OVR &nbsp; YOU ${diff > 0 ? '+' : diff < 0 ? '−' : '±'}${Math.abs(diff)}</b></div>
-      <div class="c-rank"></div>`;
+      <div class="c-stats c-late">
+        ${tile('', 'TIMING', timingText(r.timingMs))}${tile('', 'READ', readText(r.readPx))}${tile('c-score', 'SCORE', '0')}${r.baited ? tile('c-bait', 'BAITED', r.baited) : ''}
+      </div>
+      <div class="c-foot"><span class="c-pro c-late">${esc(pro.label)}${pro.label === 'PRO BOT' ? ' ON THE SAME READS' : ''}: ${num(pro.score)}</span><span class="c-rank"></span></div>`;
     const q = (s) => el.report.querySelector(s);
+    q('.c-pic').appendChild(picture);
+    replay.load(r.reads);
+    replay.draw(0);
     live = {
-      values: BARS.map(([k]) => r.ratings[k]),
-      fills: [...el.report.querySelectorAll('.fill')],
-      nums: [...el.report.querySelectorAll('.bar b')],
-      shown: [-1, -1, -1],
-      hot: BARS.map(([k]) => r.role !== 'flex' && r.ratings[k] === best),
-      ovr: q('.c-ovr'), ovrNum: q('.c-ovr b'), ovrValue: r.ovr, ovrShown: 0, role: r.role, roleEl: q('.c-role'), late: [...el.report.querySelectorAll('.c-late')], ini: q('.c-ini'), hint: q('.c-hint'), rank: q('.c-rank'),
-      landed: false,
+      score: r.score, shown: 0, scoreEl: q('.c-score b'), stats: q('.c-stats'), title: r.title, titleEl: q('.c-title'), party: r.percent >= CONFETTI_PERCENT,
+      late: [...el.report.querySelectorAll('.c-late')], ini: q('.c-ini'), hint: q('.c-hint'), rank: q('.c-rank'), landed: false,
     };
     el.report.style.animation = 'none';  // restart the entrance animation
     void el.report.offsetWidth;
@@ -158,7 +149,7 @@ export function createUI({ doc, win, app, audio, reduced = false, onBoard = () =
     const url = new URL(win.location.href);
     for (const k of ['rec', 'autobot']) url.searchParams.delete(k);
     url.searchParams.set('screen', 'board');
-    boardWin = win.open(url.toString(), 'scouted-board', 'popup,width=1280,height=720');
+    boardWin = win.open(url.toString(), 'last-seen-board', 'popup,width=1280,height=720');
     if (boardWin) onBoard(boardWin);
     return boardWin;
   }
@@ -184,39 +175,20 @@ export function createUI({ doc, win, app, audio, reduced = false, onBoard = () =
   doc.addEventListener('click', onClick);
 
   // ---------- per frame ----------
-  function tipSparks(i) {                 // at the moving end of a bar
-    const s = doc.getElementById('stage').getBoundingClientRect();
-    const f = live.fills[i].getBoundingClientRect();
-    const k = s.width / 1920;
-    fx.sparks((f.right - s.left) / k, (f.top + f.height / 2 - s.top) / k, 3, live.hot[i]);
-  }
-
   function frame(dt = 0) {
     if (app.mode !== 'card' || !live) return;
     fx.frame(dt);
     const t = app.cardT;
-    for (let i = 0; i < 3; i++) {
-      const u = Math.max(0, Math.min(1, (t - CARD_BARS[i]) / CARD_BAR_FILL));
-      const v = Math.round(live.values[i] * (1 - (1 - u) ** 3));
-      if (v !== live.shown[i]) {
-        live.shown[i] = v;
-        live.fills[i].style.width = `${v}%`;
-        live.nums[i].textContent = String(v);
-        if (!reduced && u < 1) tipSparks(i);
-      }
+    replay.draw(reduced ? Infinity : t - REPLAY_START);
+    if (!live.landed && t >= CARD_SCORE - COUNT_UP) {
+      const shown = Math.round(live.score * Math.min(1, (t - (CARD_SCORE - COUNT_UP)) / COUNT_UP));
+      live.stats.classList.add('on');
+      if (shown !== live.shown) { live.shown = shown; live.scoreEl.textContent = num(shown); }
     }
-    const c = Math.max(0, Math.min(1, (t - (CARD_OVR - OVR_COUNT)) / OVR_COUNT));
-    const shown = Math.round(live.ovrValue * c);
-    if (c > 0) live.ovr.classList.add('count');
-    if (shown !== live.ovrShown) {
-      live.ovrShown = shown;
-      live.ovrNum.textContent = String(shown);
-    }
-    if (!live.landed && t >= CARD_OVR) {
+    if (!live.landed && t >= CARD_SCORE) {
       live.landed = true;
-      if (!reduced && live.ovrValue >= CONFETTI_OVR) fx.confetti();
-      live.ovr.classList.add('on');
       for (const n of live.late) n.classList.add('on');
+      if (!reduced && live.party) fx.confetti();
     }
     if (app.cardReady && el.entry.style.visibility) {
       el.entry.style.visibility = '';
@@ -232,9 +204,9 @@ export function createUI({ doc, win, app, audio, reduced = false, onBoard = () =
   return {
     frame, toggleFullscreen, openBoard, fx,
     refreshSkin() {
-      el.tagline.textContent = `${skinName() === 'debug' ? 'DEBUG MODE. ' : ''}Get scouted in 90 seconds.`;
+      el.tagline.textContent = `${skinName() === 'debug' ? 'DEBUG MODE. ' : ''}WHERE ARE THEY NOW?`;
       if (!live) return;
-      live.roleEl.textContent = roleName(live.role);
+      live.titleEl.textContent = titleName(live.title);
       renderEntry();
     },
     detach() {

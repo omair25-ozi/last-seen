@@ -13,7 +13,11 @@ export function attachInput({ win, doc, canvas, renderer, app, audio, ui }) {
     app.pointer(p.x, p.y);
     renderer.pointer = p;
   };
-  const onMove = (ev) => { if (app.mode !== 'attract') renderer.pointer = toStage(ev); };
+  const onMove = (ev) => {
+    if (app.mode === 'attract') return;
+    renderer.pointer = toStage(ev);
+    app.moved();
+  };
   const onMenu = (ev) => ev.preventDefault();
   const onKey = (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;

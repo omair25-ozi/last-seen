@@ -54,3 +54,9 @@ export function fixedSeed(search = '') {
   const s = new URLSearchParams(search).get('seed');
   return s && /^[\w-]{1,32}$/.test(s) ? s : null;
 }
+
+// ?event=Name puts the name of the event on the card (letters, digits, spaces and . & ' - ; max 28 characters).
+export function eventName(search = '', fallback = '') {
+  const s = (new URLSearchParams(search).get('event') || '').replace(/[^\p{L}\p{N} .&'-]/gu, '').trim().slice(0, 28);
+  return s ? s.toUpperCase() : fallback;
+}

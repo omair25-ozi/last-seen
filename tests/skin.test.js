@@ -1,9 +1,9 @@
-// DEBUG MODE changes colours, drawings and role names, and nothing a score depends on.
+// DEBUG MODE changes colours, drawings and title names, and nothing a score depends on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { useSkin, skinName, skinId, roleName, debugColors } from '../src/skin.js';
-import { ROLES } from '../src/ratings.js';
+import { useSkin, skinName, skinId, titleName, debugColors } from '../src/skin.js';
+import { TITLES } from '../src/results.js';
 import { Renderer } from '../src/render.js';
 import { SCORES_KEY } from '../src/leaderboard.js';
 import { BOTS } from '../src/bots.js';
@@ -35,12 +35,13 @@ test('DEBUG MODE changes only visuals and names: same seed, same clicks, same ca
   }
 });
 
-test('role names follow the skin; unknown skins are the default', () => {
+test('title names follow the skin; unknown skins are the default', () => {
   try {
-    assert.deepEqual(Object.keys(ROLES).map(roleName), ['ENTRY FRAGGER', 'SHOT CALLER', 'ANCHOR', 'FLEX']);
+    assert.deepEqual(Object.keys(TITLES).map(titleName), Object.values(TITLES));
     useSkin('debug');
-    assert.deepEqual(Object.keys(ROLES).map(roleName), ['HOTFIXER', 'ARCHITECT', 'CODE REVIEWER', 'FULL STACK']);
-    assert.equal(roleName('nope'), '');
+    const names = Object.keys(TITLES).map(titleName);
+    assert.ok(names.includes('BUG CHASER') && new Set(names).size === names.length && names.every((n) => n && !Object.values(TITLES).includes(n)));
+    assert.equal(titleName('nope'), '');
     useSkin('nope');
     assert.equal(skinName(), 'default');
     assert.equal(skinId(null), 'default');
