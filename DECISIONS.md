@@ -91,3 +91,12 @@ The code is mostly written by AI coding agents (Claude Code), directed and play-
   shaded enemy, layered smoke, countdown placed beside the cloud, 0 errors.
 - Not pushed to main yet: Omair has not played v3.1. It goes live after he plays it.
 - Junie Task 05 now commits as v3.2 so the version numbers stay in order.
+
+## 22 Dec 2026, 14:11-15:30: Junie built v3.2; v3.1.1 and v3.2 merged as v3.3
+- Omair started Junie in WebStorm with "Do the task in docs/prompts/05-junie-operator-panel.md" (Claude opened the
+  session and chose the already-connected JetBrains AI Ultimate licence; Omair sent the task). Junie committed v3.2.
+- While Omair was at the computer, Claude approved Junie's prompts one by one after checking each: three clean-up
+  commands for processes that had already ended, and the planned commit. "Always allow" was never chosen. No push.
+- The design fixes (v3.1.1) were made in a separate worktree so Junie could work at the same time; task 10 merged both
+  as v3.3. Nine-read bot scores are identical in v3.1, v3.1.1, v3.2 and v3.3.
+- Omair's rule stays: nothing goes to `main` (the live page) until he has played the final version.
