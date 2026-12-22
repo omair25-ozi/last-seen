@@ -64,3 +64,10 @@ The code is mostly written by AI coding agents (Claude Code), directed and play-
   commit "Last Seen v1", 21 Dec).
 - Status: built as v3 on the branch `v3-last-seen` from docs/prompts/06-last-seen.md. SCOUTED v2.2 is commit 4701dd5 (branch `v2-scouted`); `main` is still v2.1 (69f2e59). Neither was changed.
   Waiting for Omair's play-test of both and his decision.
+
+## 22 Dec 2026, ~12:00 IST: Omair picks LAST SEEN v3
+
+- Omair played v3 and v2.2 and said: "this one is better" (v3).
+- Decision: the contest entry is LAST SEEN v3. SCOUTED v2.2 stays on branch `v2-scouted` as history.
+- v3 becomes `main` and is pushed, so the GitHub Pages demo shows LAST SEEN.
+- Next: Junie Task 05 (operator panel) and Task 07 (polish) in WebStorm, typed by Omair.
