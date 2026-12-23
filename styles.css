@@ -217,6 +217,7 @@ body[data-mode="board"] {
 @keyframes bannerIn { from { transform: translateX(-1900px) skewY(-2deg); } }
 .b-banner b, .b-banner i { font-size: 170px; line-height: 1; font-style: italic; white-space: nowrap; }
 .b-banner span { font-size: 210px; line-height: 1; color: #fff; text-shadow: 0 8px 0 #A8430A; }
+.b-banner .ask { font-size: 94px; white-space: nowrap; text-shadow: 0 5px 0 #A8430A; } /* one line, inside the band */
 .b-banner i { font-size: 140px; }
 .b-banner .badge { font-size: 54px; background: #1B0A00; color: #fff; }
 

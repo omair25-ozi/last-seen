@@ -108,3 +108,10 @@ The code is mostly written by AI coding agents (Claude Code), directed and play-
 - Omair told Claude ("you do") to rename the GitHub repository from `scouted` to `last-seen`, so the address matches the game.
 - Links in the README, the video and the contest text were changed. The game itself did not change.
 - Next: Junie's quality and accessibility pass (docs/prompts/11-junie-quality-pass.md), as v3.4.
+
+## 23 Dec 2026, 08:06-09:00 IST: Junie built v3.4; one visual bug fixed as v3.4.1
+- Omair sent task 11 to Junie in WebStorm. Claude read and approved the permission questions one at a time. A driver download
+  and two requests to run a database query were refused: the game has no database.
+- Junie committed v3.4 (17 files, 105 tests). No push.
+- Claude then played v3.4 in a browser and found the second-screen banner broken by its new long text. Fixed as v3.4.1.
+- Omair's rule stays: v3.4.1 goes to `main` only after he has played it.

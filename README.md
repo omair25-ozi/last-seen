@@ -2,7 +2,7 @@
 
 **The enemy ran into the smoke. Where are they NOW?**
 
-LAST SEEN is a mouse-only shooter for an esports booth, with one rule. You watch an enemy run. Smoke swallows it. 3, 2, 1:
+LAST SEEN is a one-button mouse shooter for an esports booth, with one rule. You watch an enemy run. Smoke swallows it. 3, 2, 1:
 shoot where the enemy is **now**. After six or nine reads the card shows the truth: where every enemy really went, where you shot, how
 far off you were and how close to the beat. Three initials put you on the live leaderboard on a second screen, and the game
 resets itself for the next fan.
@@ -18,7 +18,7 @@ Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Versio
 
 ## How it plays
 
-Controls: **mouse only, left click.** There is no tutorial to read. On a fan's first run a ghost hand plays one read (WATCH), then
+Controls: **a mouse, left click.** (Space or Enter also shoots where the mouse points, for players who cannot click well.) There is no tutorial to read. On a fan's first run a ghost hand plays one read (WATCH), then
 it is YOUR TURN. Any click skips the demo, and PLAY AGAIN leaves it out. A first run takes about 78 seconds with the demo.
 
 | Wave | What the enemy does in the smoke |
@@ -187,7 +187,7 @@ Test results, the bot table and soak numbers are in [BUILD_LOG.md](BUILD_LOG.md)
 - Scores and titles are calibrated against simulated players, not yet against real ones.
 - The bad-word filter is a short fixed list of 3-letter strings.
 - The leaderboard is local to one browser on one machine (by design: no network).
-- Built for a mouse. Touch is not supported or tested.
+- Built for a mouse. A single tap also works, but only simulated taps were tested, not a real touch screen.
 - Recording draws the game at 60 fps instead of the full screen rate, and can drop below 60 on a busy laptop (numbers in the build log).
 - `booth/start-booth.bat` has been run with one monitor and Chrome only, not yet with two monitors or Edge.
 

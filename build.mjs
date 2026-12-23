@@ -52,7 +52,7 @@ export async function bundle(entry) {
     });
     if (/^[ \t]*export\s/m.test(code)) throw new Error(`unsupported export syntax in ${relative(root, file)}`);
     if (/^[ \t]*import\s/m.test(code)) throw new Error(`unsupported import syntax in ${relative(root, file)}`);
-    mod.code = code;
+    mod.code = code.replace(/^[ \t]*\/\/.*\r?\n/gm, ''); // whole-line comments stay in src/, not in the download
     order.push(mod); // post-order: dependencies first
     return mod;
   }

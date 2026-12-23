@@ -209,6 +209,18 @@ test('second-screen NEW #1 banner waits for initials, then reflects save or skip
   send('card', { skipped: true, id: skipped.id });
   assert.match(elements['b-banner'].innerHTML, /---/);
   assert.doesNotMatch(elements['b-banner'].innerHTML, /ENTER YOUR INITIALS/);
+
+  now++;
+  lb.add({ anonymous: true, score: 13000, title: 'reader', seed: 'today', t: now });
+  send('score', { seed: 'today' });
+  assert.match(elements['b-banner'].innerHTML, /class="ask">ENTER YOUR INITIALS</, 'the long text has its own smaller size');
+  lb.clearToday('today');
+  send('leaderboard');
+  assert.equal(elements['b-banner'].hidden, true, 'staff cleared the board: the banner goes at once');
+  now++;
+  lb.add({ anonymous: true, score: 0, title: 'trigger', seed: 'today', t: now });
+  send('score', { seed: 'today' });
+  assert.equal(elements['b-banner'].hidden, true, 'no banner for a score of 0 on an empty board');
   stop();
 });
 

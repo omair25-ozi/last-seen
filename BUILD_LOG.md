@@ -1,5 +1,20 @@
 # Build log
 
+## v3.4.1 check by eye: 23 Dec 2026
+
+Made with Claude Code outside WebStorm, after Junie's v3.4 pass. Junie's log says that no visual check in a browser was
+possible, so v3.4 was played in one: a full run with the keyboard only, taps, the initials, the replay, the operator panel,
+the CSV file and the second screen.
+
+- Fixed: "ENTER YOUR INITIALS" on the second screen was drawn in the size meant for three letters. It broke into three
+  lines and covered the leaderboard. It is now one line inside the banner.
+- Fixed: the banner stayed for up to 45 seconds when staff cleared the board while a player was typing. It now goes at once.
+- Fixed: a score of 0 on an empty board no longer gets a NEW #1 banner.
+- The built file was 31 bytes under its own 250 KB test limit. The limit stays; the build now leaves whole-line code
+  comments out of the download (they are all still in `src/`). `dist/last-seen.html`: 228.9 KB, web zip 68.2 KB.
+- `node --test`: 105 tests passed. Both bot score fingerprints (6 and 9 reads, 2,400 runs each) are unchanged.
+- Not checked: a real phone or touch screen (taps were simulated) and a real screen reader.
+
 ## v3.4 quality pass: 23 Dec 2026
 
 v3.4 quality pass built by Junie in WebStorm, directed by Mohammed Omair.

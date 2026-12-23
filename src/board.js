@@ -53,17 +53,18 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
     st.day = day;
     const leaders = Object.fromEntries(['normal', 'pro', 'easy'].map((level) => [level, lb.top({ seed: day, level, n: 1 })[0] || null]));
     const leader = newLeader(st.leaders, leaders);
-    if (leader && t - leader.entry.t < FRESH_MS) st.banner = {
+    if (leader && leader.entry.s > 0 && t - leader.entry.t < FRESH_MS) st.banner = {
       ...leader, awaitingInitials: !!leader.entry.anonymous, awaitingSince: t, until: t + BANNER_MS,
     };
     st.leaders = leaders;
     if (st.banner) {
       const current = leaders[st.banner.level];
-      if (current?.id === st.banner.entry.id) {
+      if (!current) st.banner = null;     // staff cleared the board
+      else if (current.id === st.banner.entry.id) {
         st.banner.entry = current;
         if (st.banner.awaitingInitials && !current.anonymous) finishBanner(t);
       }
-      if (st.banner.awaitingInitials && t - st.banner.awaitingSince > STALE_MS) finishBanner(t);
+      if (st.banner?.awaitingInitials && t - st.banner.awaitingSince > STALE_MS) finishBanner(t);
     }
     renderBanner(t);
     const latest = lb.latest(st.day);
@@ -96,7 +97,7 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
     if (st.banner && !st.banner.awaitingInitials && t >= st.banner.until) st.banner = null;
     const { level, entry: e, awaitingInitials } = st.banner || {};
     const banner = $('b-banner');
-    setHTML(banner, e ? `<b>NEW #1</b><span>${awaitingInitials ? 'ENTER YOUR INITIALS' : esc(e.i)}</span>${awaitingInitials ? '' : `<i>${num(e.s)}</i>`}<em class="badge ${level}">${LEVELS[level].name}</em>` : '');
+    setHTML(banner, e ? `<b>NEW #1</b><span${awaitingInitials ? ' class="ask">ENTER YOUR INITIALS' : `>${esc(e.i)}`}</span>${awaitingInitials ? '' : `<i>${num(e.s)}</i>`}<em class="badge ${level}">${LEVELS[level].name}</em>` : '');
     banner.hidden = !e;
   }
 
