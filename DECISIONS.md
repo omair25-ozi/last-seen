@@ -100,3 +100,11 @@ The code is mostly written by AI coding agents (Claude Code), directed and play-
 - The design fixes (v3.1.1) were made in a separate worktree so Junie could work at the same time; task 10 merged both
   as v3.3. Nine-read bot scores are identical in v3.1, v3.1.1, v3.2 and v3.3.
 - Omair's rule stays: nothing goes to `main` (the live page) until he has played the final version.
+
+## 23 Dec 2026, 05:54 IST: v3.3 goes live
+- Omair: "push". v3.3 (operator panel and design fixes) went to `main`, so the public page shows it.
+
+## 23 Dec 2026: repository renamed
+- Omair told Claude ("you do") to rename the GitHub repository from `scouted` to `last-seen`, so the address matches the game.
+- Links in the README, the video and the contest text were changed. The game itself did not change.
+- Next: Junie's quality and accessibility pass (docs/prompts/11-junie-quality-pass.md), as v3.4.
