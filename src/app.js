@@ -8,6 +8,7 @@ import { createLeaderboard, createDayStats, readBenchmark, sanitizeInitials, isA
 import { levelId } from './levels.js';
 import { RESULTS_IDLE, ABANDON_IDLE, REPLAY_START, REPLAY_TIME, CARD_SCORE, CARD_DONE, DEFAULT_EVENT } from './config.js';
 import { createOperatorSettings, createOperatorStats } from './operator.js';
+import { titleName } from './skin.js';
 
 const NULL_AUDIO = { sfx() {}, ensure() {}, scene() {} };
 const DEMO_SEEDS = 6;
@@ -187,7 +188,7 @@ export class App {
       benchmark,
     };
     this.entry.saved = this.leaderboard.add({
-      anonymous: true, score: report.score, title: report.title, timingMs: report.timingMs,
+      anonymous: true, score: report.score, title: report.title, titleText: titleName(report.title), timingMs: report.timingMs,
       readPx: report.readPx, baited: report.baited, seed: this.day, level: report.level, t,
     });
     this.cardT = 0;
@@ -296,7 +297,7 @@ export class App {
       e.closed = true;
       e.error = '';
       this.audio.sfx('submit');
-      this._post('score', { seed: this.day });
+      this._post('score', { seed: this.day, entryId: e.saved?.id });
     }
     if (e.error) this.audio.sfx('error');
     this.events.emit('entry', e);
@@ -306,7 +307,7 @@ export class App {
   skipInitials() {
     if (!this._entryOpen()) return;
     this.entry.closed = true;
-    this._post('card', null);
+    this._post('card', { skipped: true, id: this.entry.saved?.id });
     this.events.emit('entry', this.entry);
   }
 

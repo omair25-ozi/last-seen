@@ -1,5 +1,46 @@
 # Build log
 
+## v3.4 quality pass: 23 Dec 2026
+
+v3.4 quality pass built by Junie in WebStorm, directed by Mohammed Omair.
+
+### What changed
+
+- Added Space/Enter shooting after mouse aim, primary touch-pointer input, visible keyboard focus rings, and explicit accessible names for the three numeric benchmark fields. No new motion was added; the existing `prefers-reduced-motion` rules remain in place.
+- Every replay result now has its own marker shape as well as a legend label: star, ring, triangle, cross, horizontal dash, vertical dash, or diamond. The existing result words and color palette remain unchanged.
+- The second-screen NEW #1 banner now shows an initials prompt while a new anonymous score is being named, then updates on save or score-specific skip. Scores are still persisted anonymously immediately.
+- Leaderboard rows retain the title text shown when the score was saved; CSV keeps UTC and adds an ISO local timestamp with its offset. The clear-today confirmation label resets at expiry.
+- Inspection cleanups cache repeated DOM lookups, remove an unused callback parameter, add the generic font fallback, and remove redundant closing-brace escapes from the bundler's import/export expressions.
+
+### Colour-blind check
+
+- Simulated full-severity deuteranopia by linearizing the `BAND_COLOR` sRGB values and applying the Machado 2009 matrix. Swatch outputs: HEAD `#FFC37A` → `#E6D47C`, HIT `#7BE3B0` → `#D1CAB3`, CLOSE `#9BE4FF` → `#C5D4FF`, MISS/LATE `#8FA3C8` → `#91A0C7`, EARLY `#FF4D5E` → `#AB9D59`, and BAITED `#FF5FD2` → `#99A7CE`.
+- The transformed colors can converge, so the replay does not rely on hue: all seven outcomes have distinct geometric marks and text labels in the legend. This was a numerical color simulation, not a browser screenshot or a human color-vision assessment.
+
+### WebStorm default-profile inspections
+
+The whole project inspection covered 29 source modules, 15 test files, the three booth files, build/tool scripts, `index.html` and `styles.css`. The initial scan found 104 items; nine concrete warnings were fixed. A post-fix scan reports 95 remaining items:
+
+| Inspection kind | Found | Fixed | Left | Why any remain |
+|---|---:|---:|---:|---|
+| Repeated DOM lookup (`JSJQueryEfficiency`) | 5 | 5 | 0 | Cached the repeated banner, live-status and recorder nodes. |
+| Unused callback parameter (`JSUnusedLocalSymbols`) | 1 | 1 | 0 | Removed the unused `Array.from` map index. |
+| Missing generic font fallback | 1 | 1 | 0 | Added `sans-serif` after the project font stack. |
+| Redundant regex escapes | 2 | 2 | 0 | Removed unnecessary escapes before literal closing braces. |
+| Bitwise operator (`JSBitwiseOperatorUsage`) | 1 | 0 | 1 | CRC32's ZIP checksum intentionally uses bitwise polynomial operations. |
+| CSS function (`CssInvalidFunction`) | 1 | 0 | 1 | WebStorm flags the valid `polygon(evenodd, …)` fill-rule used for the card cutout. |
+| Weak signature inference (`JSCheckFunctionSignatures`) | 57 | 0 | 57 | The default JavaScript model narrows mutable `null` defaults and callback parameters; the flagged calls are supported and exercised by tests. |
+| Weak unresolved references (`JSUnresolvedReference`) | 36 | 0 | 36 | Mostly Node globals (`process`, `Buffer`) without Node typings, plus inferred array lengths and test event methods. |
+| **Total** | **104** | **9** | **95** | No inspection was disabled. |
+
+### Verification
+
+- `node --test`: 105 tests passed, including the 500-session soak (8.7 MB ending heap; no timers or exceptions).
+- Deterministic bot report SHA-256 checks: all 2,400 reports for each read count match unmodified `d446e26`; 6 reads `21539d0d374a349037a890d9959c853c79603278e30c6c6edeb1e73ac0c90a89`, 9 reads `81f68f7ecdc0dfc4aee149bcefed8cef09f9bfeb5fee916c93191754b6009cef`.
+- `node build.mjs`: `dist\last-seen.html` is 250.0 KB with 29 modules, below the 270 KB limit.
+- `npm run package`: succeeded; `release\web\index.html` is 250.0 KB and `release\last-seen-web.zip` is 77.5 KB.
+- Keyboard, pointer, banner, labels, CSV and timeout behavior are covered by automated tests. No physical touch device, screen reader or manual browser visual pass was available; the deuteranopia check above is numerical.
+
 ## v3.3 merge: 22 Dec 2026
 
 v3.3 merge made with Claude Code (Claude Opus 5.6) in a terminal outside WebStorm (started from the Claude desktop app), from task file 10.

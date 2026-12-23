@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOTS, playSession } from '../src/bots.js';
 import { Session } from '../src/session.js';
-import { SCORES_KEY, STATS_KEY, BENCHMARK_KEY, LIVE_KEY } from '../src/leaderboard.js';
-import { liveText, newLeader } from '../src/board.js';
+import { SCORES_KEY, STATS_KEY, BENCHMARK_KEY, LIVE_KEY, createLeaderboard, createMemoryStorage } from '../src/leaderboard.js';
+import { liveText, newLeader, startBoard } from '../src/board.js';
 import { ABANDON_IDLE, CARD_DONE, INTRO_TIME, DEMO_TIME, TURN_TIME } from '../src/config.js';
 import { makeApp, playThrough, tickFor, DT } from './helpers.js';
 
@@ -178,6 +178,38 @@ test('NEW #1 banner: only for a first place taken while the board is watching', 
   assert.deepEqual(newLeader({ normal: a, pro: null }, { normal: b, pro: null }), { level: 'normal', entry: b });
   assert.deepEqual(newLeader({ normal: a, pro: null }, { normal: a, pro: b }), { level: 'pro', entry: b });
   assert.equal(newLeader({ normal: a }, { normal: null }), null, 'scores were cleared');
+});
+
+test('second-screen NEW #1 banner waits for initials, then reflects save or skip', () => {
+  const storage = createMemoryStorage();
+  const lb = createLeaderboard(storage);
+  const elements = Object.fromEntries(['board', 'view', 'b-day', 'b-protop', 'b-title', 'b-card', 'b-players', 'b-px', 'b-banner', 'b-live']
+    .map((id) => [id, { hidden: false, textContent: '', innerHTML: '', classList: { toggle() {} } }]));
+  const doc = { title: '', body: { dataset: {} }, getElementById: (id) => elements[id] };
+  const listeners = new Set();
+  const sync = { on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); } };
+  let now = 10000;
+  const stop = startBoard({ doc, win: { setInterval: () => 1, clearInterval() {} }, storage, sync, seed: 'today', now: () => now });
+  const send = (type, data = null) => listeners.forEach((fn) => fn({ type, data }));
+
+  const saved = lb.add({ anonymous: true, score: 11110, title: 'trigger', seed: 'today', t: now });
+  send('score', { seed: 'today' });
+  assert.match(elements['b-banner'].innerHTML, /ENTER YOUR INITIALS/);
+  assert.doesNotMatch(elements['b-banner'].innerHTML, /---|11,110/);
+
+  lb.updateInitials(saved.id, 'ABC');
+  send('score', { seed: 'today' });
+  assert.match(elements['b-banner'].innerHTML, /ABC/);
+  assert.doesNotMatch(elements['b-banner'].innerHTML, /ENTER YOUR INITIALS/);
+
+  now++;
+  const skipped = lb.add({ anonymous: true, score: 12000, title: 'reader', seed: 'today', t: now });
+  send('score', { seed: 'today' });
+  assert.match(elements['b-banner'].innerHTML, /ENTER YOUR INITIALS/);
+  send('card', { skipped: true, id: skipped.id });
+  assert.match(elements['b-banner'].innerHTML, /---/);
+  assert.doesNotMatch(elements['b-banner'].innerHTML, /ENTER YOUR INITIALS/);
+  stop();
 });
 
 // ---------- ghost demo ----------

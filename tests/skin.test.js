@@ -23,13 +23,18 @@ function run(skin) {
   tickFor(app, CARD_DONE + 0.1);
   for (const c of 'BUG') app.typeLetter(c);
   app.submitInitials();
-  const saved = JSON.parse(storage.getItem(SCORES_KEY)).map(({ id, ...e }) => e);
-  return { report, saved };
+  const rows = JSON.parse(storage.getItem(SCORES_KEY));
+  const saved = rows.map(({ id, titleText, ...e }) => e);
+  return { report, saved, savedTitle: rows[0].titleText, displayedTitle: titleName(report.title) };
 }
 
 test('DEBUG MODE changes only visuals and names: same seed, same clicks, same card, same saved score', () => {
   try {
-    assert.deepEqual(run('debug'), run('default'));
+    const debug = run('debug'), normal = run('default');
+    assert.deepEqual({ report: debug.report, saved: debug.saved }, { report: normal.report, saved: normal.saved });
+    assert.equal(debug.savedTitle, debug.displayedTitle);
+    assert.equal(normal.savedTitle, normal.displayedTitle);
+    assert.notEqual(debug.savedTitle, normal.savedTitle, 'CSV retains the title displayed when each score was saved');
   } finally {
     useSkin('default');
   }

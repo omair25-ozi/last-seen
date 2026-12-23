@@ -16,13 +16,14 @@
 [hidden] { display: none !important; }
 html, body {
   height: 100%; overflow: hidden; background: var(--navy); color: #fff;
-  font-family: var(--font); font-weight: 700;
+  font-family: var(--font), sans-serif; font-weight: 700;
   user-select: none; -webkit-user-select: none;
 }
 #view { position: fixed; inset: 0; display: block; cursor: none; touch-action: none; }
 body[data-mode="attract"] #view { cursor: pointer; } /* so EASY and PRO are easy to find */
 #stage { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; pointer-events: none; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; pointer-events: auto; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 4px solid var(--amber); outline-offset: 3px; }
 ol { list-style: none; }
 h2 { font-size: 40px; letter-spacing: 0.12em; color: var(--ice); }
 

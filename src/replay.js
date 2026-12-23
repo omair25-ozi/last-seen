@@ -10,16 +10,33 @@ const TOP = TOP_BAR;                      // the arena without the space for the
 export const REPLAY_W = 1068, REPLAY_H = Math.round((REPLAY_W * (H - TOP)) / W);
 const LEGEND = [['head', 'HEADSHOT'], ['hit', 'HIT'], ['close', 'CLOSE'], ['miss', 'MISS'], ['late', 'LATE'], ['early', 'EARLY'], ['bait', 'BAITED']];
 
-// An X for a shot on time, a ring for one before NOW: the bands differ in more than colour.
-function mark(g, x, y, band, k) {
+const MARKS = {
+  head(g, x, y, r) {
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5;
+      const d = i % 2 ? r * 0.42 : r;
+      if (!i) g.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+      else g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+    }
+    g.closePath();
+  },
+  hit(g, x, y, r) { g.arc(x, y, r, 0, TAU); },
+  close(g, x, y, r) { g.moveTo(x, y - r); g.lineTo(x + r, y + r); g.lineTo(x - r, y + r); g.closePath(); },
+  miss(g, x, y, r) { g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); },
+  late(g, x, y, r) { g.moveTo(x - r, y); g.lineTo(x + r, y); },
+  early(g, x, y, r) { g.moveTo(x, y - r); g.lineTo(x, y + r); },
+  bait(g, x, y, r) { g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); },
+};
+
+// Every result has its own mark, even when two result colours are hard to tell apart.
+export function replayMark(g, x, y, band, k) {
   const r = 17 * k;
   g.lineCap = 'round';
   for (const [w, color] of [[17, 'rgba(3,7,20,0.85)'], [8, BAND_COLOR[band]]]) {
     g.strokeStyle = color;
-    g.lineWidth = w;
+    g.lineWidth = w * k;
     g.beginPath();
-    if (band === 'early' || band === 'bait') g.arc(x, y, r, 0, TAU);
-    else { g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); }
+    MARKS[band](g, x, y, r);
     g.stroke();
   }
 }
@@ -81,8 +98,11 @@ export class Replay {
   _dot(r, age) {
     const { g } = this;
     const k = pop(age / 0.2);
+    g.globalAlpha = 0.55;
     g.fillStyle = rgba(BAND_COLOR[r.band], 0.5);
     g.beginPath(); g.arc(r.tx, r.ty, Math.max(0, 13 * k), 0, TAU); g.fill();
+    replayMark(g, r.tx, r.ty, r.band, 0.65 * k);
+    g.globalAlpha = 1;
   }
 
   _item(r, path, age) {
@@ -115,7 +135,7 @@ export class Replay {
       g.beginPath(); g.arc(r.tx, r.ty, 27, 0, TAU); g.fill();
       g.fillStyle = WHITE;
       g.beginPath(); g.arc(r.tx, r.ty, 19, 0, TAU); g.fill();
-      if (r.x !== null) mark(g, r.x, r.y, r.band, 0.6 + 0.9 * pop(age / 0.32));
+      if (r.x !== null) replayMark(g, r.x, r.y, r.band, 0.6 + 0.9 * pop(age / 0.32));
     }
     g.restore();
   }
@@ -135,7 +155,7 @@ export class Replay {
     g.fillText('ENEMY AT NOW', x + 32, H - 30);
     x += 400;
     for (const [band, name] of this.bands) {
-      mark(g, x, H - 33, band, 0.75);
+      replayMark(g, x, H - 33, band, 0.75);
       g.fillStyle = BAND_COLOR[band];
       g.fillText(name, x + 32, H - 30);
       x += 76 + name.length * 27;

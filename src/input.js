@@ -1,16 +1,18 @@
 // Mouse first: one left button does everything. The keyboard is only an extra way to type initials,
 // plus F (full screen), B (second screen) and M (music on/off) for booth staff. Attached once; returns a detach function.
 export function attachInput({ win, doc, canvas, renderer, app, audio, ui }) {
+  let aimed = false;
   const toStage = (ev) => {
     const r = canvas.getBoundingClientRect();
     return renderer.toStage(ev.clientX - r.left, ev.clientY - r.top);
   };
   const onDown = (ev) => {
-    if (ev.button !== 0) return;
+    if (ev.button !== 0 || ev.isPrimary === false) return;
     if (app.paused) return;
     if (ev.target.closest && ev.target.closest('button')) return;
     const p = toStage(ev);
     if (p.x <= 80 && p.y >= 1000) { ui.cornerClick(); return; }
+    if (app.mode !== 'attract') aimed = true;
     audio.ensure();
     app.pointer(p.x, p.y);
     renderer.pointer = p;
@@ -19,6 +21,7 @@ export function attachInput({ win, doc, canvas, renderer, app, audio, ui }) {
     if (app.paused) return;
     if (app.mode === 'attract') { audio.warm(); return; }
     renderer.pointer = toStage(ev);
+    aimed = true;
     app.moved();
   };
   const onMenu = (ev) => ev.preventDefault();
@@ -32,6 +35,7 @@ export function attachInput({ win, doc, canvas, renderer, app, audio, ui }) {
       if (ev.key === 'Escape') { ev.preventDefault(); ui.closeOperator(); }
       return;
     }
+    if (ev.target?.closest?.('button, input, select, textarea, a, [contenteditable="true"]')) return;
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const k = ev.key;
     if (app.mode === 'card' && !app.entry.closed) {
@@ -40,6 +44,12 @@ export function attachInput({ win, doc, canvas, renderer, app, audio, ui }) {
       else if (k === 'Enter') app.submitInitials();
       else return;
       ev.preventDefault();
+    } else if (app.mode === 'play' && (k === ' ' || ev.code === 'Space' || k === 'Enter')) {
+      ev.preventDefault();
+      if (!ev.repeat && aimed && renderer.pointer) {
+        audio.ensure();
+        app.pointer(renderer.pointer.x, renderer.pointer.y);
+      }
     } else if (k === 'f' || k === 'F') ui.toggleFullscreen();
     else if (k === 'b' || k === 'B') ui.openBoard();
     else if (k === 'm' || k === 'M') audio.setMusicMuted(!audio.musicMuted); // while initials are open M is a letter

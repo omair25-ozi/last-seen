@@ -179,10 +179,11 @@ export function createLeaderboard(storage, { onStorageError = null } = {}) {
     latest(seed) {
       return load().reduce((a, e) => (e.seed === seed && (!a || e.t >= a.t) ? e : a), null);
     },
-    add({ initials, anonymous = false, score, title, timingMs = null, readPx = null, baited = 0, seed, level = 'normal', t = Date.now() }) {
+    add({ initials, anonymous = false, score, title, titleText = '', timingMs = null, readPx = null, baited = 0, seed, level = 'normal', t = Date.now() }) {
       if (!anonymous && !isAllowedInitials(initials)) return null;
       const entry = {
-        l: levelId(level), i: anonymous ? '---' : initials, anonymous: !!anonymous, s: Math.max(0, Math.round(score)), r: title, m: timingMs, d: readPx, b: baited,
+        l: levelId(level), i: anonymous ? '---' : initials, anonymous: !!anonymous, s: Math.max(0, Math.round(score)), r: title,
+        ...(titleText ? { titleText: String(titleText) } : {}), m: timingMs, d: readPx, b: baited,
         seed: String(seed), t, id: `${t}-${Math.random().toString(36).slice(2, 8)}`,
       };
       persist(pruneEntries([...load(), entry]));

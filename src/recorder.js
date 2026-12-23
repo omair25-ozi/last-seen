@@ -102,7 +102,8 @@ export function createRecorder({ win = globalThis, doc = null, renderer = null, 
       const s = $('stage').getBoundingClientRect(), r = replay.getBoundingClientRect(), k = s.width / W;
       g.drawImage(replay, (r.left - s.left) / k, (r.top - s.top) / k, r.width / k, r.height / k);
     }
-    if (!$('cardfx').hidden) g.drawImage($('cardfx'), 0, 0, W, H);
+    const cardfx = $('cardfx');
+    if (cardfx && !cardfx.hidden) g.drawImage(cardfx, 0, 0, W, H);
   }
 
   // While recording, a fast screen draws 60 frames a second instead of 144: the clip cannot use more, and the

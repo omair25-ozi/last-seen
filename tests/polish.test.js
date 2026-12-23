@@ -6,7 +6,7 @@ import { calloutSpot, resultSpot, boxClear, PLAY_AREA, DEMO_AREA } from '../src/
 import { generateReads, smokeTiming, smokeDepth, demoRead, enemyAt, decoyAt, hiddenPath, bandFor, GRACE, LABELS } from '../src/smoke.js';
 import { LEVELS } from '../src/levels.js';
 import { attachInput } from '../src/input.js';
-import { Replay } from '../src/replay.js';
+import { Replay, replayMark } from '../src/replay.js';
 import { Session } from '../src/session.js';
 import { BOTS, playSession } from '../src/bots.js';
 import { H } from '../src/config.js';
@@ -231,6 +231,26 @@ test('the card draws one hidden path, the last one, and a dot for each of the ot
   for (const r of reads) assert.ok(dots.includes(`${r.tx},${r.ty}`));
 });
 
+test('every replay result has its own mark shape, independent of colour', () => {
+  const bands = ['head', 'hit', 'close', 'miss', 'late', 'early', 'bait'];
+  const signature = (band) => {
+    const calls = [];
+    const g = {
+      beginPath: () => calls.push('begin'),
+      arc: (x, y, r) => calls.push(`arc:${x},${y},${r}`),
+      moveTo: (x, y) => calls.push(`move:${x},${y}`),
+      lineTo: (x, y) => calls.push(`line:${x},${y}`),
+      closePath: () => calls.push('close'),
+      setLineDash: (dash) => calls.push(`dash:${dash.join(',')}`),
+      stroke() {}, fill() {},
+    };
+    replayMark(g, 50, 50, band, 1);
+    return calls.join('|');
+  };
+  const marks = bands.map(signature);
+  assert.equal(new Set(marks).size, bands.length);
+});
+
 test('the debug handle is there for ?debug=1 and the bot only', () => {
   for (const q of ['?debug=1', '?autobot', '?autobot=20', '?seed=x&debug=1']) assert.equal(debugHandle(q), true, q);
   for (const q of ['', '?seed=x', '?debug=0', '?debug', '?event=debug', '?screen=board']) assert.equal(debugHandle(q), false, q);
@@ -244,10 +264,67 @@ test('moving the mouse over the title gets the sound ready; the click starts it'
   const renderer = { toStage: (x, y) => ({ x, y }) };
   const detach = attachInput({ win: target, doc: target, canvas: { getBoundingClientRect: () => ({ left: 0, top: 0 }) }, renderer, app, audio, ui: {} });
   on.pointermove({ clientX: 1, clientY: 1 });
-  on.pointerdown({ button: 0, clientX: 1, clientY: 1, target: {} });
+  on.pointerdown({ button: 0, pointerType: 'touch', clientX: 1, clientY: 1, target: {} });
   app.mode = 'play';
   on.pointermove({ clientX: 2, clientY: 2 });
   assert.deepEqual(calls, ['warm', 'ensure', 'pointer', 'moved']);
   detach();
   assert.deepEqual(Object.keys(on), []);
+});
+
+test('Space and Enter shoot only at an aimed point and leave focused controls and initials alone', () => {
+  const listeners = {}, shots = [];
+  const target = {
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+    removeEventListener: (type) => { delete listeners[type]; },
+  };
+  const entry = { closed: true };
+  let submitted = 0;
+  const app = {
+    mode: 'play', paused: false, entry,
+    moved() {}, pointer: (x, y) => shots.push([x, y]),
+    submitInitials() { submitted++; }, typeLetter() {}, backspace() {},
+  };
+  const renderer = { pointer: null, toStage: (x, y) => ({ x, y }) };
+  const detach = attachInput({
+    win: target, doc: target, canvas: { getBoundingClientRect: () => ({ left: 4, top: 6 }) },
+    renderer, app, audio: { ensure() {}, warm() {}, musicMuted: false, setMusicMuted() {} }, ui: {},
+  });
+  const key = (keyName, code, targetElement = { closest: () => null }, repeat = false) => {
+    let prevented = false;
+    listeners.keydown({ key: keyName, code, target: targetElement, repeat, preventDefault: () => { prevented = true; } });
+    return prevented;
+  };
+
+  key(' ', 'Space');
+  assert.deepEqual(shots, [], 'no shot until the mouse has aimed');
+  listeners.pointermove({ clientX: 104, clientY: 206 });
+  assert.equal(key(' ', 'Space', undefined, true), true, 'held Space is consumed without firing again');
+  assert.deepEqual(shots, [], 'key repeat does not shoot');
+  assert.equal(key(' ', 'Space'), true);
+  assert.equal(key('Enter', 'Enter'), true);
+  assert.deepEqual(shots, [[100, 200], [100, 200]]);
+  assert.equal(key(' ', 'Space', { closest: () => ({ tagName: 'BUTTON' }) }), false);
+  assert.equal(shots.length, 2, 'focused buttons keep their native activation');
+
+  app.mode = 'card';
+  entry.closed = false;
+  assert.equal(key('Enter', 'Enter'), true);
+  assert.equal(submitted, 1, 'Enter saves initials instead of shooting');
+  assert.equal(shots.length, 2);
+  detach();
+});
+
+test('title and operator controls keep native Tab focus and visible focus rings with labeled numeric fields', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  const buttons = [...html.matchAll(/<button\b([^>]*)>/g)].map(([, attrs]) => attrs);
+  assert.ok(buttons.length > 0);
+  assert.ok(buttons.every((attrs) => /\btype="button"/.test(attrs) && !/\btabindex="-1"/.test(attrs)));
+  for (const id of ['op-benchmark-timing', 'op-benchmark-read', 'op-benchmark-score']) {
+    assert.match(html, new RegExp(`<input id="${id}"[^>]*aria-label="[^"]+"`));
+  }
+  assert.match(css, /button:focus-visible[^}]*outline:/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(css, /#view[^}]*touch-action: none/);
 });

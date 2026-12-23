@@ -28,10 +28,16 @@ test('clearing today removes only today rows and preserves all-time entries', ()
   assert.deepEqual(lb.all().map((entry) => entry.seed), ['yesterday']);
 });
 
-test('CSV exports all-time rows with a stable header and escaped quotes and commas', () => {
-  const csv = toCSV([{ i: 'ABC', s: 7, m: -12, d: 24, b: 1, r: 'reader, "sharp"', l: 'normal', t: 0 }]);
-  assert.equal(csv.split('\r\n')[0], 'initials,score,timing ms,read px,baited,title,level,date-time');
-  assert.match(csv, /"reader, ""sharp"""/);
+test('CSV exports the displayed title, UTC and local times, and a legacy title fallback', () => {
+  const csv = toCSV([{ i: 'ABC', s: 7, m: -12, d: 24, b: 1, r: 'trigger', titleText: 'TRIGGER HAPPY', l: 'normal', t: 0 }]);
+  const [header, row] = csv.split('\r\n');
+  assert.equal(header, 'initials,score,timing ms,read px,baited,title,level,date-time UTC,local date-time');
+  const fields = row.split(',');
+  assert.equal(fields[5], 'TRIGGER HAPPY');
+  assert.equal(fields[7], new Date(0).toISOString());
+  assert.match(fields[8], /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$/);
+  const legacy = toCSV([{ i: '---', s: 1, r: 'trigger', l: 'normal', t: 0 }]).split('\r\n')[1].split(',');
+  assert.equal(legacy[5], 'TRIGGER HAPPY');
 });
 
 test('sample and real benchmark labels stay distinct from the PRO BOT fallback', () => {
@@ -103,6 +109,48 @@ test('the five-click operator gesture expires after three seconds', () => {
   assert.equal(opened, 0);
   for (let i = 0; i < 4; i++) click();
   assert.equal(opened, 1);
+});
+
+test('clear confirmation label expires and the next click only re-arms it', () => {
+  const storage = createMemoryStorage();
+  let now = 1000, clears = 0;
+  const handlers = new Map();
+  const panel = {
+    hidden: true, querySelectorAll: () => [], focus() {},
+    addEventListener: (type, fn) => handlers.set(type, fn),
+    removeEventListener: (type) => handlers.delete(type),
+  };
+  const nodes = new Map(['op-status', 'op-stats', 'op-benchmark-source', 'op-benchmark-name', 'op-benchmark-timing', 'op-benchmark-read', 'op-benchmark-score', 'op-sound', 'op-skin', 'op-record', 'op-clear-today']
+    .map((id) => [id, { textContent: '', value: '', disabled: false, dataset: {}, classList: { toggle() {} }, blur() {} }]));
+  const button = nodes.get('op-clear-today');
+  button.dataset.op = 'clear-today';
+  const app = {
+    operatorSettings: createOperatorSettings(storage), operatorStats: createOperatorStats(storage),
+    day: 'today', storageError: '', paused: false,
+    events: { on: () => () => {} },
+    setPaused(value) { this.paused = value; },
+    clearTodayBoard() { clears++; return true; },
+  };
+  const doc = { getElementById: (id) => id === 'operator' ? panel : nodes.get(id) };
+  const operator = createOperatorPanel({
+    doc, win: { performance: { now: () => now } }, app, storage, audio: { setSoundMuted() {} },
+    setSkin() {}, getSkin: () => 'default', openBoard() {}, now: () => now,
+  });
+  const click = () => handlers.get('click')({ target: { closest: () => button } });
+
+  operator.open();
+  click();
+  assert.equal(button.textContent, 'CLICK AGAIN TO CLEAR TODAY');
+  now = 6001;
+  operator.frame();
+  assert.equal(button.textContent, "CLEAR TODAY'S BOARD");
+  click();
+  assert.equal(clears, 0, 'the first click after expiry only arms confirmation');
+  assert.equal(button.textContent, 'CLICK AGAIN TO CLEAR TODAY');
+  now = 7000;
+  click();
+  assert.equal(clears, 1);
+  operator.detach();
 });
 
 test('operator stats persist session, duration, and abandonment counts', () => {

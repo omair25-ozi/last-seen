@@ -7,9 +7,9 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const IMPORT_RE = /^[ \t]*import\s+(?:\{([^}]*)\}|\*\s+as\s+([\w$]+))\s+from\s+['"](\.[^'"]+)['"];?[ \t]*$/gm;
+const IMPORT_RE = /^[ \t]*import\s+(?:\{([^}]*)}|\*\s+as\s+([\w$]+))\s+from\s+['"](\.[^'"]+)['"];?[ \t]*$/gm;
 const EXPORT_DECL_RE = /^export\s+((?:async\s+)?function\*?|class|const|let|var)\s+([A-Za-z_$][\w$]*)/gm;
-const EXPORT_LIST_RE = /^export\s*\{([^}]*)\};?[ \t]*$/gm;
+const EXPORT_LIST_RE = /^export\s*\{([^}]*)};?[ \t]*$/gm;
 
 export async function bundle(entry) {
   const modules = new Map();

@@ -124,8 +124,9 @@ test('initials placeholder: "_ _ _" until letters are typed, on both screens', (
   tickFor(app, 0.4);
   const { level, score, title, timingMs, readPx, baited } = app.report;
   assert.deepEqual(cards(), [{ l: level, s: score, r: title, m: timingMs, d: readPx, b: baited }]);
+  const entryId = app.entry.saved.id;
   app.skipInitials();
-  assert.equal(cards().at(-1), null, 'a skipped card disappears again');
+  assert.deepEqual(cards().at(-1), { skipped: true, id: entryId }, 'the board receives a score-specific skip notification');
 });
 
 test('embedded page (itch.io): news reaches the board window by postMessage, from its opener only', () => {

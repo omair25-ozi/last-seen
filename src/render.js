@@ -470,7 +470,7 @@ export class Renderer {
     const haze = Array.from({ length: 12 }, (_, i) => make(rng.range(1, 1.12), (i / 12) * TAU, rng.range(190, 270), rng.range(26, 48)));
     // bright tufts on top, on the side of the light
     const light = Math.atan2(-0.77, -0.64) - read.smoke.rot;
-    const crest = Array.from({ length: 11 }, (_, i) => make(rng.range(0.3, 0.86), light + rng.range(-1.5, 1.5), rng.range(130, 215), rng.range(6, 14)));
+    const crest = Array.from({ length: 11 }, () => make(rng.range(0.3, 0.86), light + rng.range(-1.5, 1.5), rng.range(130, 215), rng.range(6, 14)));
     this.smoke = { read, body, haze, crest, born: this.clock, painted: -9 };
     return this.smoke;
   }

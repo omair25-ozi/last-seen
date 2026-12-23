@@ -53,8 +53,18 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
     st.day = day;
     const leaders = Object.fromEntries(['normal', 'pro', 'easy'].map((level) => [level, lb.top({ seed: day, level, n: 1 })[0] || null]));
     const leader = newLeader(st.leaders, leaders);
-    if (leader && t - leader.entry.t < FRESH_MS) st.banner = { ...leader, until: t + BANNER_MS };
+    if (leader && t - leader.entry.t < FRESH_MS) st.banner = {
+      ...leader, awaitingInitials: !!leader.entry.anonymous, awaitingSince: t, until: t + BANNER_MS,
+    };
     st.leaders = leaders;
+    if (st.banner) {
+      const current = leaders[st.banner.level];
+      if (current?.id === st.banner.entry.id) {
+        st.banner.entry = current;
+        if (st.banner.awaitingInitials && !current.anonymous) finishBanner(t);
+      }
+      if (st.banner.awaitingInitials && t - st.banner.awaitingSince > STALE_MS) finishBanner(t);
+    }
     renderBanner(t);
     const latest = lb.latest(st.day);
     const fresh = latest && t - latest.t < FRESH_MS ? latest.id : null;
@@ -76,17 +86,25 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
     renderLive();
   }
 
+  function finishBanner(t) {
+    if (!st.banner?.awaitingInitials) return;
+    st.banner.awaitingInitials = false;
+    st.banner.until = t + BANNER_MS;
+  }
+
   function renderBanner(t) {
-    if (st.banner && t >= st.banner.until) st.banner = null;
-    const { level, entry: e } = st.banner || {};
-    setHTML($('b-banner'), e ? `<b>NEW #1</b><span>${esc(e.i)}</span><i>${num(e.s)}</i><em class="badge ${level}">${LEVELS[level].name}</em>` : '');
-    $('b-banner').hidden = !e;
+    if (st.banner && !st.banner.awaitingInitials && t >= st.banner.until) st.banner = null;
+    const { level, entry: e, awaitingInitials } = st.banner || {};
+    const banner = $('b-banner');
+    setHTML(banner, e ? `<b>NEW #1</b><span>${awaitingInitials ? 'ENTER YOUR INITIALS' : esc(e.i)}</span>${awaitingInitials ? '' : `<i>${num(e.s)}</i>`}<em class="badge ${level}">${LEVELS[level].name}</em>` : '');
+    banner.hidden = !e;
   }
 
   function renderLive() {
     const { on, text } = liveText(st.live, now());
-    $('b-live').textContent = text;
-    $('b-live').classList.toggle('on', on);
+    const live = $('b-live');
+    live.textContent = text;
+    live.classList.toggle('on', on);
   }
 
   function poll() {
@@ -99,7 +117,12 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
     if (msg.type === 'live' && msg.data) {
       st.live = msg.data;
       if (msg.data.mode !== 'card') st.pending = null;
-    } else if (msg.type === 'card') st.pending = msg.data ? { ...msg.data, at: now() } : null;
+    } else if (msg.type === 'card') {
+      if (msg.data?.skipped) {
+        st.pending = null;
+        if (st.banner?.entry.id === msg.data.id) finishBanner(now());
+      } else st.pending = msg.data ? { ...msg.data, at: now() } : null;
+    }
     else if (msg.type === 'score') st.pending = null;
     refresh();
   });

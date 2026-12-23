@@ -1,11 +1,12 @@
 import { STORAGE_PREFIX } from './config.js';
 import { BENCHMARK_KEY, SAMPLE_BENCHMARK_LABEL, readBenchmark, readJSON } from './leaderboard.js';
 import { toggleRecording, isRecording, openBoardWindow } from './operator-hooks.js';
+import { titleName } from './skin.js';
 
 export const OPERATOR_SETTINGS_KEY = `${STORAGE_PREFIX}operator`;
 export const OPERATOR_STATS_KEY = `${STORAGE_PREFIX}operator-stats`;
 const DEFAULT_SETTINGS = { soundOn: true, readsPerRun: 9 };
-const CSV_HEADER = 'initials,score,timing ms,read px,baited,title,level,date-time';
+const CSV_HEADER = 'initials,score,timing ms,read px,baited,title,level,date-time UTC,local date-time';
 
 const cleanSettings = (value) => ({
   soundOn: typeof value?.soundOn === 'boolean' ? value.soundOn : DEFAULT_SETTINGS.soundOn,
@@ -96,10 +97,21 @@ const csvField = (value) => {
 };
 
 export function toCSV(entries) {
-  const rows = entries.map((entry) => [
-    entry.i || '---', entry.s, entry.m, entry.d, entry.b, entry.r, entry.l,
-    Number.isFinite(entry.t) ? new Date(entry.t).toISOString() : '',
-  ].map(csvField).join(','));
+  const rows = entries.map((entry) => {
+    const date = Number.isFinite(entry.t) ? new Date(entry.t) : null;
+    const validDate = date && Number.isFinite(date.getTime()) ? date : null;
+    const offset = validDate ? -validDate.getTimezoneOffset() : 0;
+    const sign = offset >= 0 ? '+' : '-';
+    const pad = (value) => String(value).padStart(2, '0');
+    const local = validDate
+      ? `${validDate.getFullYear()}-${pad(validDate.getMonth() + 1)}-${pad(validDate.getDate())}T${pad(validDate.getHours())}:${pad(validDate.getMinutes())}:${pad(validDate.getSeconds())}.${String(validDate.getMilliseconds()).padStart(3, '0')}${sign}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`
+      : '';
+    const shownTitle = entry.titleText || titleName(entry.r) || String(entry.r || 'UNKNOWN');
+    return [
+      entry.i || '---', entry.s, entry.m, entry.d, entry.b, shownTitle, entry.l,
+      validDate ? validDate.toISOString() : '', local,
+    ].map(csvField).join(',');
+  });
   return [CSV_HEADER, ...rows].join('\r\n');
 }
 
@@ -136,7 +148,7 @@ export function storageBytes(storage) {
   } catch { return 0; }
 }
 
-export function createOperatorPanel({ doc, win, app, storage, audio, setSkin, getSkin, openBoard }) {
+export function createOperatorPanel({ doc, win, app, storage, audio, setSkin, getSkin, openBoard, now = () => Date.now() }) {
   const panel = doc.getElementById('operator');
   if (!panel) return { open() {}, close() {}, toggle() {}, cornerClick() {}, frame() {}, detach() {} };
   const $ = (id) => doc.getElementById(id);
@@ -220,8 +232,9 @@ export function createOperatorPanel({ doc, win, app, storage, audio, setSkin, ge
       });
       status.textContent = benchmark ? `SAVED: ${benchmarkLabel(benchmark)}` : 'CHECK THE BENCHMARK VALUES';
     } else if (action === 'clear-today') {
-      if (Date.now() > confirmClearUntil) {
-        confirmClearUntil = Date.now() + 5000;
+      const t = now();
+      if (t >= confirmClearUntil) {
+        confirmClearUntil = t + 5000;
         button.textContent = 'CLICK AGAIN TO CLEAR TODAY';
         return;
       }
@@ -258,8 +271,12 @@ export function createOperatorPanel({ doc, win, app, storage, audio, setSkin, ge
     open, close, toggle,
     cornerClick: cornerGesture(open),
     frame() {
-      const now = win.performance?.now?.() ?? Date.now();
-      if (!closed && now - lastStats > 1000) { lastStats = now; renderStats(); }
+      const t = now();
+      if (confirmClearUntil && t >= confirmClearUntil) {
+        confirmClearUntil = 0;
+        $('op-clear-today').textContent = "CLEAR TODAY'S BOARD";
+      }
+      if (!closed && t - lastStats > 1000) { lastStats = t; renderStats(); }
     },
     detach() {
       close();
