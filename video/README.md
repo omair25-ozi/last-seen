@@ -47,13 +47,13 @@ Scores inside the game pictures are whatever that run scored.
 - "every path, every shot" is now "where every enemy really was". Since v3.1 the card shows only the last read with path and shot, the others as dots.
 - "They brake. They turn." is now turn first, then brake: the order in the recorded run.
 
-## Stills to add
+## Stills
 
-Put these in `stills/` (.png or .jpg) and run the script again. Until then each is a dark card with "WebStorm still to add".
+Real WebStorm screenshots, not made by a script. A missing one becomes a dark card with "WebStorm still to add".
 
-- ~~`webstorm-project`~~ done 22 Dec: a 2x crop of the real WebStorm screenshot (project tree, branch, Junie's changed files)
-- `webstorm-commit-v3.2`: the Git log with Junie's commit f2fc938
-- `webstorm-decisions`: DECISIONS.md open in WebStorm
+- `webstorm-project`: project tree, branch and Junie's changed files (2x crop)
+- `webstorm-commit-v3.2`: the Git log with Junie's commit f2fc938 (23 Dec)
+- `webstorm-decisions`: DECISIONS.md open in WebStorm (23 Dec)
 
 ## Build it again
 

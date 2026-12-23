@@ -1,6 +1,6 @@
 # LAST SEEN: how JetBrains tools were used
 
-Only what the repository shows is filled in. Rows marked **[OMAIR TO CONFIRM]** need Omair's own knowledge or a screenshot.
+Only what the repository and the screenshots show is listed here.
 
 | Tool | What it did | Where to see it |
 |---|---|---|
@@ -8,8 +8,6 @@ Only what the repository shows is filled in. Rows marked **[OMAIR TO CONFIRM]** 
 | WebStorm (run configurations) | Tests, Build, Serve and Soak start from the Run menu. The files were written by Claude Code in v2.2 | `.idea/runConfigurations/` |
 | WebStorm terminal + Claude Code | v2 (SCOUTED, the version before LAST SEEN: three drills and the card), from task file 03 | `docs/prompts/03-scouted.md`, "v2" in `BUILD_LOG.md` |
 | WebStorm terminal + Claude Code | v2.1 (play-test fixes, levels, graphics, sound), from task file 03b | `docs/prompts/03b-playtest-fixes.md`, "v2.1" in `BUILD_LOG.md` |
-| WebStorm (editing, debugging, Git by hand) | **[OMAIR TO CONFIRM]** | **[OMAIR TO CONFIRM]** |
-| JetBrains Air | **[OMAIR TO CONFIRM]** which sessions, on which task. `BUILD_LOG.md` names Air only as a plan (v1 section) | **[OMAIR TO CONFIRM]** screenshot |
 | Junie in WebStorm (JetBrains AI Ultimate licence; the panel showed the model GPT-6.1 Terra) | v3.2, from task file 05, on 22 Dec 2026: the operator panel, six-read runs, crash-safe score storage and 12 new tests (83 to 95). Omair sent the task in WebStorm at about 14:11. Junie used its 75-step limit once and was allowed 75 more; its shell commands (three clean-ups of already-ended processes) and the commit were approved one by one. Nothing was pushed by Junie | commit `f2fc938` (trailer `Co-authored-by: Junie`), `docs/prompts/05-junie-operator-panel.md`, "v3.2" in `BUILD_LOG.md`, `video/stills/webstorm-junie-v3.2-done.jpg` |
 
 ## Not made with JetBrains tools
@@ -27,6 +25,8 @@ Task file 02 was put on hold and replaced by 03, so no code came from it (see `D
 
 ## Screenshots
 
-- **[OMAIR TO CONFIRM]** WebStorm with the project open and the run configurations visible
-- **[OMAIR TO CONFIRM]** the Air session
+- The project open in WebStorm: `video/stills/webstorm-project.png`
+- WebStorm's Git log with Junie's commit f2fc938 selected (`Co-authored-by: Junie`): `video/stills/webstorm-commit-v3.2.jpg`
+- Junie's own summary of v3.2 (95 tests passed, 19 files changed, commit f2fc938): `video/stills/webstorm-junie-v3.2-commit.jpg`
+- `DECISIONS.md` open in WebStorm: `video/stills/webstorm-decisions.jpg`
 - Junie's finished v3.2 session in WebStorm (changed files, JetBrains AI): `video/stills/webstorm-junie-v3.2-done.jpg`
