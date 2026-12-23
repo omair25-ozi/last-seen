@@ -1,6 +1,6 @@
 # Contest video: how it was made
 
-`last-seen-contest-v1.mp4`: 2:26, 1920x1080, 60 fps, about -16 LUFS. Captions only, no voice. The MP4 and the raw clips are not in Git.
+`last-seen-contest-v1.mp4`: 2:30, 1920x1080, 60 fps, about -16 LUFS. Captions only, no voice. The MP4 and the raw clips are not in Git.
 
 ## Tools
 
@@ -12,7 +12,7 @@
 | Cut, captions, cards, loudness | ffmpeg |
 | WebStorm still | supplied in `stills/`, not made here |
 
-No stock footage and no AI video. Music and effects are the game's own. The game code was not changed; the clips are from the built v3.3 file.
+No stock footage and no AI video. Music and effects are the game's own. The game code was not changed; the clips are from the built v3.3 file; `first`, `booth` and `board` were recorded again from v3.4.1 (new replay marks and banner).
 
 ## Who plays
 
@@ -34,10 +34,10 @@ AAA, BOT, BBB and so on are sample initials, and the runs already on the board w
 | On screen | From `BUILD_LOG.md` |
 |---|---|
 | 39% / 61% / 90% | v3, table "Bots", NORMAL (39.2, 61.4, 89.7). v3.3 says nine-read scores have not moved |
-| 100 of 100 tests, 500-run soak | v3.3, "Checks" (the Node soak) |
+| 105 of 105 tests, 500-run soak | v3.4 and v3.4.1 (the Node soak) |
 | 144 fps in play | v3.3, "Speed": waves 1 to 3, headless Chrome, 144 Hz limit. Title, demo and card had 137 to 144 |
 | about 78 s a run | v3, "Run length": first run with the demo, NORMAL, 77.6 s up to the card, simulated |
-| commit f2fc938 | Git log and `docs/JETBRAINS.md` |
+| commit f2fc938, v3.4 inspections | Git log, `BUILD_LOG.md` and `docs/JETBRAINS.md` |
 
 Scores inside the game pictures are whatever that run scored.
 

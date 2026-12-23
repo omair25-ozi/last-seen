@@ -195,7 +195,7 @@
       "parts": [
         {
           "still": "webstorm-junie-v3.2-done",
-          "dur": 8
+          "dur": 6
         }
       ]
     },
@@ -206,6 +206,16 @@
         {
           "still": "webstorm-commit-v3.2",
           "dur": 4
+        }
+      ]
+    },
+    {
+      "id": "webstorm-junie2",
+      "caption": "Junie's second job, v3.4: WebStorm inspections\nand replay marks that do not need colour.",
+      "parts": [
+        {
+          "still": "webstorm-junie-v3.4-done",
+          "dur": 6
         }
       ]
     },
@@ -297,7 +307,7 @@
               "color": "9BE4FF"
             },
             {
-              "text": "100 of 100 tests pass",
+              "text": "105 of 105 tests pass",
               "x": 1120,
               "y": 250,
               "size": 60,

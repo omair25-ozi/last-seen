@@ -69,7 +69,7 @@ function helpers() {
   if (!L) return;
   const { app } = L;
   const log = (type, x = {}) => v.ev.push({ t: +((performance.now() - v.t0) / 1000).toFixed(3), type, ...x });
-  const fire = (type, x, y) => canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 }));
+  const fire = (type, x, y) => canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0, isPrimary: true, pointerType: 'mouse' }));
   v.start = () => { v.ev.length = 0; L.recorder.start(); v.t0 = performance.now(); v.epoch = Date.now(); };
   v.stop = () => { L.recorder.stop(); return { epoch: v.epoch, events: v.ev, report: app.report && { ...app.report, reads: undefined } }; };
   // Finished sample runs before the cameras roll, so the board is not empty. Same game code, no drawing.
@@ -178,6 +178,8 @@ async function page(query) {
     },
     async save(name) {
       const meta = await run('__video.stop()');
+      const has = (type) => meta.events.some((e) => e.type === type);
+      if (has('reveal') && !has('shot')) throw new Error(`${name}: the player never shot, so its clicks did not reach the game`);
       await saveClip(name);
       writeFileSync(join(RAW, `${name}.json`), JSON.stringify(meta, null, 1));
       console.log(`${name}: ${meta.events.filter((e) => e.type === 'reveal').map((e) => `${e.i}:${e.band}`).join(' ')} ${meta.report ? `${meta.report.title} ${meta.report.score}` : ''}`);

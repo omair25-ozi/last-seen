@@ -115,3 +115,10 @@ The code is mostly written by AI coding agents (Claude Code), directed and play-
 - Junie committed v3.4 (17 files, 105 tests). No push.
 - Claude then played v3.4 in a browser and found the second-screen banner broken by its new long text. Fixed as v3.4.1.
 - Omair's rule stays: v3.4.1 goes to `main` only after he has played it.
+
+## 23 Dec 2026, 08:55-09:15 IST: v3.4.1 goes live; first outside players
+- Omair: "push". v3.4.1 went to `main`, with the page for the bonus prize.
+- Omair sent the link to people he knows. His report: five people played and said it is good; they are not gamers.
+  No scores or written answers were collected.
+- The video was cut again from v3.4.1 clips. The first try was thrown away: the recorder's own fake clicks were ignored
+  by the new second-finger rule. Real mouse clicks were then checked on the live page and work.
