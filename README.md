@@ -7,6 +7,8 @@ shoot where the enemy is **now**. After six or nine reads the card shows the tru
 far off you were and how close to the beat. Three initials put you on the live leaderboard on a second screen, and the game
 resets itself for the next fan.
 
+**Play it in the browser: https://omair25-ozi.github.io/last-seen/** (leaderboard screen: https://omair25-ozi.github.io/last-seen/?screen=board)
+
 Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Version 3.3.
 
 > Fan-made booth game. Not affiliated with or endorsed by Cloud9 or JetBrains.

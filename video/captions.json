@@ -331,7 +331,7 @@
     },
     {
       "id": "end",
-      "caption": "Play it: omair25-ozi.github.io/scouted",
+      "caption": "Play it: omair25-ozi.github.io/last-seen",
       "parts": [
         {
           "dur": 9,
@@ -350,7 +350,7 @@
               "color": "9BE4FF"
             },
             {
-              "text": "Code: github.com/omair25-ozi/scouted",
+              "text": "Code: github.com/omair25-ozi/last-seen",
               "y": 590,
               "size": 48
             },
