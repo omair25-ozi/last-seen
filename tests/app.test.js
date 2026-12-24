@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { BOTS, playSession } from '../src/bots.js';
 import { Session } from '../src/session.js';
 import { SCORES_KEY, STATS_KEY, BENCHMARK_KEY, LIVE_KEY, createLeaderboard, createMemoryStorage } from '../src/leaderboard.js';
-import { liveText, newLeader, startBoard } from '../src/board.js';
+import { liveText, newLeader } from '../src/board.js';
 import { ABANDON_IDLE, CARD_DONE, INTRO_TIME, DEMO_TIME, TURN_TIME } from '../src/config.js';
 import { makeApp, playThrough, tickFor, DT } from './helpers.js';
 
@@ -99,7 +99,8 @@ test('skipping leaves an anonymous score; the card resets after 20 s and PLAY AG
   const anonymous = JSON.parse(storage.getItem(SCORES_KEY));
   assert.equal(anonymous.length, 1);
   assert.equal(anonymous[0].i, '---');
-  assert.equal(app.startGame({ again: true }), true);
+  tickFor(app, 0.7);
+  assert.equal(app.playAgain(), true);
   assert.deepEqual([app.session.points, app.entry.letters, app.entry.closed, app.report], [0, '', false, null]);
   playThrough(app, BOTS.realFirstTimer, 'y');
   tickFor(app, 20.1);
@@ -176,56 +177,13 @@ test('second screen status line', () => {
 });
 
 test('NEW #1 banner: only for a first place taken while the board is watching', () => {
-  const a = { id: 'a' }, b = { id: 'b' };
+  const a = { id: 'a', s: 100 }, b = { id: 'b', s: 200 };
   assert.equal(newLeader(null, { normal: a, pro: null }), null, 'the board has just opened');
   assert.equal(newLeader({ normal: a, pro: null }, { normal: a, pro: null }), null);
   assert.deepEqual(newLeader({ normal: a, pro: null }, { normal: b, pro: null }), { level: 'normal', entry: b });
   assert.deepEqual(newLeader({ normal: a, pro: null }, { normal: a, pro: b }), { level: 'pro', entry: b });
   assert.equal(newLeader({ normal: a }, { normal: null }), null, 'scores were cleared');
-});
-
-test('second-screen NEW #1 banner waits for initials, then reflects save or skip', () => {
-  const storage = createMemoryStorage();
-  const lb = createLeaderboard(storage);
-  const elements = Object.fromEntries(['board', 'view', 'b-day', 'b-protop', 'b-title', 'b-card', 'b-players', 'b-px', 'b-banner', 'b-live']
-    .map((id) => [id, { hidden: false, textContent: '', innerHTML: '', classList: { toggle() {} } }]));
-  const doc = { title: '', body: { dataset: {} }, getElementById: (id) => elements[id] };
-  const listeners = new Set();
-  const sync = { on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); } };
-  let now = 10000;
-  const stop = startBoard({ doc, win: { setInterval: () => 1, clearInterval() {} }, storage, sync, seed: 'today', now: () => now });
-  const send = (type, data = null) => listeners.forEach((fn) => fn({ type, data }));
-
-  const saved = lb.add({ anonymous: true, score: 11110, title: 'trigger', seed: 'today', t: now });
-  send('score', { seed: 'today' });
-  assert.match(elements['b-banner'].innerHTML, /ENTER YOUR INITIALS/);
-  assert.doesNotMatch(elements['b-banner'].innerHTML, /---|11,110/);
-
-  lb.updateInitials(saved.id, 'ABC');
-  send('score', { seed: 'today' });
-  assert.match(elements['b-banner'].innerHTML, /ABC/);
-  assert.doesNotMatch(elements['b-banner'].innerHTML, /ENTER YOUR INITIALS/);
-
-  now++;
-  const skipped = lb.add({ anonymous: true, score: 12000, title: 'reader', seed: 'today', t: now });
-  send('score', { seed: 'today' });
-  assert.match(elements['b-banner'].innerHTML, /ENTER YOUR INITIALS/);
-  send('card', { skipped: true, id: skipped.id });
-  assert.match(elements['b-banner'].innerHTML, /---/);
-  assert.doesNotMatch(elements['b-banner'].innerHTML, /ENTER YOUR INITIALS/);
-
-  now++;
-  lb.add({ anonymous: true, score: 13000, title: 'reader', seed: 'today', t: now });
-  send('score', { seed: 'today' });
-  assert.match(elements['b-banner'].innerHTML, /class="ask">ENTER YOUR INITIALS</, 'the long text has its own smaller size');
-  lb.clearToday('today');
-  send('leaderboard');
-  assert.equal(elements['b-banner'].hidden, true, 'staff cleared the board: the banner goes at once');
-  now++;
-  lb.add({ anonymous: true, score: 0, title: 'trigger', seed: 'today', t: now });
-  send('score', { seed: 'today' });
-  assert.equal(elements['b-banner'].hidden, true, 'no banner for a score of 0 on an empty board');
-  stop();
+  assert.equal(newLeader({ normal: b }, { normal: a }), null, 'the leader left without a name: the one before is no news');
 });
 
 // ---------- ghost demo ----------

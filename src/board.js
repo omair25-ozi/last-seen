@@ -1,4 +1,4 @@
-// Second-screen mode (?screen=board): TODAY's NORMAL leaderboard, PRO TOP 3, the latest result card, a live status line
+// Second-screen mode (?screen=board): TODAY's leaderboard (NORMAL, or the level that is being played), PRO TOP 3, the latest result card, a live status line
 // and a banner when somebody takes first place.
 // News from the game window arrives over BroadcastChannel / storage events; polling covers the rest,
 // so it works offline and from a local file.
@@ -15,25 +15,33 @@ const FRESH_MS = 45000;                  // how long a new result stays highligh
 const BANNER_MS = 9000;
 
 export function liveText(live, now) {
-  if (!live || now - live.t > STALE_MS || live.mode === 'attract') return { on: false, text: 'NEXT PLAYER: YOU?' };
+  if (!live || now - live.t > STALE_MS || live.mode === 'attract' || live.done) return { on: false, text: 'NEXT PLAYER: YOU?' };
   if (live.mode === 'play' && [1, 2, 3].includes(live.wave)) return { on: true, text: live.finale ? `${live.reads === 6 ? 'LAST CLOUD' : 'CLOUD 9'}: DOUBLE POINTS` : `NOW PLAYING: WAVE ${live.wave}` };
   if (live.mode === 'card') return { on: false, text: 'CARD REVEAL' };
   return { on: false, text: 'GET READY' };
 }
 
 // The run that is being played right now climbs the list as one more row, so the people in the line can follow it.
+// On the card it keeps its place until a name is saved or skipped.
 export function withLive(entries, live, now, { day, level = 'normal', reads = 9, n = 10 } = {}) {
-  const on = live && live.mode === 'play' && live.points > 0 && live.level === level && (live.reads || 9) === reads && live.seed === day && now - live.t <= STALE_MS;
+  const on = live && (live.mode === 'play' || (live.mode === 'card' && !live.done)) && live.points > 0 && live.level === level && (live.reads || 9) === reads && live.seed === day && now - live.t <= STALE_MS;
   if (!on) return entries;
   const at = entries.filter((e) => e.s >= live.points).length;
-  return [...entries.slice(0, at), { id: 'live', i: 'NOW', s: live.points, note: 'PLAYING' }, ...entries.slice(at)].slice(0, n);
+  return [...entries.slice(0, at), { id: 'live', i: 'NOW', s: live.points, note: live.shown ? 'TYPING NAME' : 'PLAYING' }, ...entries.slice(at)].slice(0, n);
 }
 
-// Who has just taken first place? before and after map a level to its leader (or null). Only a change that happens
-// while the board is watching counts, so opening the board or a new day never sets it off.
+// A result that is still a secret: the player has not seen it on the card yet. (A row that is newer than the last news
+// of a run belongs to the card that is about to open.)
+export function isSecret(entry, live, now) {
+  if (!entry.anonymous || !live || now - live.t > STALE_MS) return false;
+  return live.run === entry.id ? !live.shown : live.mode === 'play' && entry.t >= live.t;
+}
+
+// Who has just taken first place? before and after map a level to its leader (or null). Only a better score that
+// comes in while the board is watching counts, so opening the board, a new day or a skipped name never sets it off.
 export function newLeader(before, after) {
   if (!before) return null;
-  const level = Object.keys(after).find((l) => after[l] && after[l].id !== (before[l] && before[l].id));
+  const level = Object.keys(after).find((l) => after[l] && (!before[l] || (after[l].id !== before[l].id && after[l].s > before[l].s)));
   return level ? { level, entry: after[level] } : null;
 }
 
@@ -62,27 +70,20 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
     const reads = st.live && st.live.reads === 6 ? 6 : 9;     // the boards of the run length the booth plays now
     if (reads !== st.reads) st.leaders = null;
     st.reads = reads;
-    const leaders = Object.fromEntries(['normal', 'pro', 'easy'].map((level) => [level, lb.top({ seed: day, level, reads, n: 1 })[0] || null]));
+    const live = st.live && t - st.live.t <= STALE_MS && st.live.mode !== 'attract' ? st.live : null; // somebody is at the game
+    const typing = live && live.mode === 'card' && live.shown && !live.done ? live.run : null; // this run has no name yet
+    const leaders = Object.fromEntries(['normal', 'pro', 'easy'].map((level) => [level, lb.top({ seed: day, level, reads, n: 1, also: typing })[0] || null]));
     const leader = newLeader(st.leaders, leaders);
-    if (leader && leader.entry.s > 0 && t - leader.entry.t < FRESH_MS) st.banner = {
-      ...leader, awaitingInitials: !!leader.entry.anonymous, awaitingSince: t, until: t + BANNER_MS,
-    };
+    if (leader && leader.entry.s > 0 && t - leader.entry.t < FRESH_MS) st.banner = { ...leader, ask: !!leader.entry.anonymous, until: t + BANNER_MS };
     st.leaders = leaders;
-    if (st.banner) {
-      const current = leaders[st.banner.level];
-      if (!current) st.banner = null;     // staff cleared the board
-      else if (current.id === st.banner.entry.id) {
-        st.banner.entry = current;
-        if (st.banner.awaitingInitials && !current.anonymous) finishBanner(t);
-      }
-      if (st.banner?.awaitingInitials && t - st.banner.awaitingSince > STALE_MS) finishBanner(t);
-    }
-    renderBanner(t);
-    const latest = lb.latest(st.day);
+    renderBanner(t, leaders, live);
+    const latest = lb.latest(st.day, (e) => isSecret(e, st.live, t));
     const fresh = latest && t - latest.t < FRESH_MS ? latest.id : null;
-    setHTML($('b-day'), listRows(withLive(lb.top({ seed: st.day, reads, n: 10 }), st.live, t, { day: st.day, reads }), 10, fresh, 'fresh'));
+    const level = live ? levelId(live.level) : 'normal';      // the list follows the level that is being played
+    setHTML($('b-day'), listRows(withLive(lb.top({ seed: st.day, level, reads, n: 10 }), live, t, { day: st.day, level, reads }), 10, fresh, 'fresh'));
     setHTML($('b-protop'), miniRows(lb.top({ seed: st.day, level: 'pro', reads, n: 3 })));
-    $('b-title').textContent = `${seed ? `CHALLENGE: ${seed}` : 'TODAY: NORMAL'}${reads === 6 ? ' · 6 READS' : ''}`;
+    const name = LEVELS[level].name;
+    $('b-title').textContent = `${seed ? `CHALLENGE: ${seed}${level === 'normal' ? '' : ` · ${name}`}` : `TODAY: ${name}`}${reads === 6 ? ' · 6 READS' : ''}`;
     if (st.pending && t - st.pending.at > STALE_MS) st.pending = null;
     const card = st.pending || latest;
     const whole = (v) => (Number.isFinite(v) ? Math.round(v) : null);
@@ -98,17 +99,20 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
     renderLive();
   }
 
-  function finishBanner(t) {
-    if (!st.banner?.awaitingInitials) return;
-    st.banner.awaitingInitials = false;
-    st.banner.until = t + BANNER_MS;
-  }
-
-  function renderBanner(t) {
-    if (st.banner && !st.banner.awaitingInitials && t >= st.banner.until) st.banner = null;
-    const { level, entry: e, awaitingInitials } = st.banner || {};
+  // The banner asks for the initials, then shows them for a while. It goes at once when its player skips or walks away,
+  // when staff clear the board and when the next run has its first points: it must not cover the list then.
+  function renderBanner(t, leaders, live) {
+    const b = st.banner;
+    if (b) {
+      const now1 = leaders[b.level];
+      if (b.ask && now1 && now1.id === b.entry.id && !now1.anonymous) Object.assign(b, { ask: false, until: t + BANNER_MS });
+      const next = live && live.mode === 'play' && live.points > 0;
+      if (!now1 || now1.id !== b.entry.id || next || (!b.ask && t >= b.until)) st.banner = null;
+      else b.entry = now1;
+    }
+    const { level, entry: e, ask } = st.banner || {};
     const banner = $('b-banner');
-    setHTML(banner, e ? `<b>NEW #1</b><span${awaitingInitials ? ' class="ask">ENTER YOUR INITIALS' : `>${esc(e.i)}`}</span>${awaitingInitials ? '' : `<i>${num(e.s)}</i>`}<em class="badge ${level}">${LEVELS[level].name}</em>` : '');
+    setHTML(banner, e ? `<b>NEW #1</b><span${ask ? ' class="ask">ENTER YOUR INITIALS' : `>${esc(e.i)}`}</span>${ask ? '' : `<i>${num(e.s)}</i>`}<em class="badge ${level}">${LEVELS[level].name}</em>` : '');
     banner.hidden = !e;
   }
 
@@ -130,10 +134,7 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
       st.live = msg.data;
       if (msg.data.mode !== 'card') st.pending = null;
     } else if (msg.type === 'card') {
-      if (msg.data?.skipped) {
-        st.pending = null;
-        if (st.banner?.entry.id === msg.data.id) finishBanner(now());
-      } else st.pending = msg.data ? { ...msg.data, at: now() } : null;
+      st.pending = msg.data && !msg.data.skipped ? { ...msg.data, at: now() } : null;
     }
     else if (msg.type === 'score') st.pending = null;
     refresh();

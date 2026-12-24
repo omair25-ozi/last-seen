@@ -10,7 +10,7 @@ const run = (text, offMs = 20) => text.split(' ').map((v, i) => {
   const error = Number.isNaN(Number(v)) ? null : Number(v);
   const band = { E: 'early', B: 'bait', L: 'late' }[v] || (error < 30 ? 'head' : error < 60 ? 'hit' : error < 120 ? 'close' : 'miss');
   const ms = band === 'late' ? null : error === null ? -900 : offMs;
-  return { band, error, offMs: ms, base: error === null ? 0 : Math.max(0, 1000 - 4 * error), points: 0, streak: 0, wave: Math.floor(i / 3) + 1 };
+  return { band, error, offMs: ms, base: error === null ? 0 : Math.max(0, 1000 - 4 * error), points: error === null ? 0 : Math.max(0, 1000 - 4 * error), streak: 0, wave: Math.floor(i / 3) + 1 };
 });
 const report = (text, offMs) => runReport(run(text, offMs), 1234);
 
@@ -42,6 +42,10 @@ test('each title has its rule, and its reason quotes the numbers of the player',
     const r = report(text, ms);
     assert.deepEqual([r.title, r.reason], [id, reason]);
   }
+  const six = runReport(run('80 80 80 80 80 80', 200).map((r, i) => ({ ...r, wave: Math.floor(i / 2) + 1 })), 1234);
+  assert.equal(six.reason, '1 decoy, 0 bites', 'a quick run has only one decoy');
+  const shown = runReport(run('150 150 150 90 90 90 60 60 60', 200).map((r, i) => ({ ...r, points: i === 8 ? r.points * 2 : r.points })), 1234);
+  assert.equal(shown.reason, 'Wave 1: 1,200 points. Wave 3: 3,040', 'the points of the player, the double cloud included');
   assert.notEqual(report('80 80 80 80 80 80 B 80 80', 200).title, 'patient', 'one bite and you were not patient');
 });
 

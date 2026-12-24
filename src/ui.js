@@ -25,7 +25,7 @@ export function listRows(entries, n, markId, markClass) {
   for (let i = 0; i < n; i++) {
     const e = entries[i];
     html += e
-      ? `<li class="${e.id === 'live' ? 'live-row' : e.id === markId ? markClass : ''}"><span class="pos">${i + 1}</span><span class="ini">${esc(e.i)}</span><span class="role">${e.note || titleName(e.r)}</span><span class="score">${num(e.s)}</span></li>`
+      ? `<li class="${e.id === 'live' ? 'live-row' : e.id === markId ? markClass : ''}"><span class="pos">${i + 1}</span><span class="ini">${e.anonymous ? 'YOU' : esc(e.i)}</span><span class="role">${e.note || titleName(e.r)}</span><span class="score">${num(e.s)}</span></li>`
       : `<li class="empty"><span class="pos">${i + 1}</span><span class="ini">---</span><span class="role"></span><span class="score">-</span></li>`;
   }
   return html;
@@ -148,7 +148,7 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
   function renderTabs() {
     el.rankTitle.textContent = `${LEVELS[app.level].name} BOARD`;
     for (const b of el.ranks.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === app.tab);
-    el.rankList.innerHTML = listRows(app.topScores(), 10, app.entry.saved && app.entry.saved.id, 'me');
+    el.rankList.innerHTML = listRows(app.topScores({ also: app.entry.saved?.id }), 10, app.entry.saved?.id, 'me');
     el.chase.textContent = app.report ? chaseText(app.topScores({ tab: 'day', n: 300 }).filter((e) => e.id !== app.entry.saved?.id), app.report.score) : '';
   }
 
@@ -196,7 +196,8 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
       case 'ok': app.submitInitials(); break;
       case 'skip': app.skipInitials(); break;
       case 'tab': app.setTab(b.dataset.tab); break;
-      case 'play': app.startGame({ again: true }); break;
+      case 'play': app.playAgain(); break;
+      case 'next': app.nextPlayer(); break;
       case 'level': app.startGame({ level: b.dataset.level }); break;
       case 'fullscreen': toggleFullscreen(); break;
       case 'board': openBoard(); break;

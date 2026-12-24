@@ -13,8 +13,10 @@ import { titleName } from './skin.js';
 const NULL_AUDIO = { sfx() {}, ensure() {}, scene() {} };
 const DEMO_SEEDS = 6;
 const SKIP_AFTER = 1; // card seconds before a click may skip the reveal (stops leftover shots)
+const AGAIN_AFTER = 0.6; // card seconds between SAVE and PLAY AGAIN: the second click of a double click must not start a run
 
-const freshEntry = () => ({ letters: '', closed: false, error: '', saved: null, rank: null });
+// closedT: card time when the initials were saved or skipped
+const freshEntry = () => ({ letters: '', closed: false, closedT: 0, error: '', saved: null, rank: null });
 
 export class App {
   // seed: a fixed challenge seed (?seed=...). Leave it out for a normal booth day: the TODAY board follows
@@ -47,6 +49,7 @@ export class App {
     this.idleT = 0;
     this.cardT = 0;
     this.cardStep = 0;
+    this.cardShown = false;             // the title and the score of this card are out
     this.entry = freshEntry();
     this.tab = 'day';
     this.report = null;
@@ -88,7 +91,7 @@ export class App {
     if (!again) this.level = levelId(level);
     this.starts++;
     this.readCount = this.operatorSettings.get().readsPerRun;
-    this.ladder = this.topScores().filter((e) => !e.anonymous && e.s > 0).reverse();
+    this.ladder = this.topScores().filter((e) => e.s > 0).reverse();
     this.sessionElapsed = 0;
     this.operatorStats.start(this.day);
     this.sessionStarted = true;
@@ -99,6 +102,15 @@ export class App {
     this._setMode('play');
     this.audio.sfx('intro');
     this.session.start();
+    return true;
+  }
+
+  // PLAY AGAIN and NEXT PLAYER appear where SAVE was, so they sleep for a moment.
+  get againReady() { return this.mode === 'card' && this.entry.closed && this.cardT - this.entry.closedT >= AGAIN_AFTER; }
+  playAgain() { return !this.paused && this.againReady && this.startGame({ again: true }); }
+  nextPlayer() {
+    if (this.paused || !this.againReady) return false;
+    this.toAttract();
     return true;
   }
 
@@ -200,16 +212,20 @@ export class App {
       ...report, date: dailySeed(new Date(t)), event: this.eventName,
       benchmark,
     };
-    this.entry.saved = this.leaderboard.add({
-      anonymous: true, score: report.score, title: report.title, titleText: titleName(report.title), timingMs: report.timingMs,
-      readPx: report.readPx, baited: report.baited, reads: this.readCount, seed: this.day, level: report.level, t,
-    });
+    this.entry.saved = this._save({ anonymous: true }, t);
     this.cardT = 0;
     this.cardStep = 0;
+    this.cardShown = false;
+    this._setMode('card');               // first, so the second screen knows that this result is still a secret
     this._post('over', { seed: this.day });
     this._post('score', { seed: this.day });
-    this._setMode('card');
     this.events.emit('card', { report: this.report });
+  }
+
+  // This run as a row of the leaderboard. who: { anonymous: true } or { initials }.
+  _save(who, t) {
+    const { score, title, timingMs, readPx, baited, level } = this.report;
+    return this.leaderboard.add({ ...who, score, title, titleText: titleName(title), timingMs, readPx, baited, reads: this.readCount, seed: this.day, level, t });
   }
 
   // ---------- per frame ----------
@@ -219,7 +235,13 @@ export class App {
       if (!this.demo) return;
       this.demo.update(dt);
       this.demoBot.act();
-      if (!this.demo.active) this._newDemo();
+      if (!this.demo.active) {
+        this._newDemo();
+        if (this.day !== this._today()) { // midnight on the title screen
+          this.day = this._today();
+          this._boardsChanged();
+        }
+      }
     } else if (this.mode === 'play') {
       this.sessionElapsed += Math.max(0, dt);
       const s = this.session;
@@ -244,7 +266,11 @@ export class App {
       const i = this.cardStep++;
       if (i < n) { if (this.cardT < REPLAY_START + REPLAY_TIME) this.audio.sfx('mark', { band: reads[i].band }); } // silent when skipped
       else if (i === n) this.audio.sfx('sting', { percent });
-      else this._post('card', this._pendingCard()); // the second screen shows it too, still without initials
+      else {                             // the second screen shows it too, still without initials
+        this.cardShown = true;
+        this._live();
+        this._post('card', this._pendingCard());
+      }
     }
   }
 
@@ -305,11 +331,14 @@ export class App {
     } else {
       const r = this.report;
       const t = this.now();
-      e.saved = e.saved ? this.leaderboard.updateInitials(e.saved.id, s) : null;
+      // staff may have cleared the board in the meantime: then the run is saved again
+      e.saved = (e.saved && this.leaderboard.updateInitials(e.saved.id, s)) || this._save({ initials: s }, t);
       e.rank = this.stats.addSaved(this.day, r.level, r.score, t, this.readCount);
       e.closed = true;
+      e.closedT = this.cardT;
       e.error = '';
       this.audio.sfx('submit');
+      this._live();
       this._post('score', { seed: this.day, entryId: e.saved?.id });
     }
     if (e.error) this.audio.sfx('error');
@@ -320,6 +349,8 @@ export class App {
   skipInitials() {
     if (!this._entryOpen()) return;
     this.entry.closed = true;
+    this.entry.closedT = this.cardT;
+    this._live();
     this._post('card', { skipped: true, id: this.entry.saved?.id });
     this.events.emit('entry', this.entry);
   }
@@ -334,10 +365,26 @@ export class App {
   clearTodayBoard() {
     const cleared = this.leaderboard.clearToday(this.day);
     if (cleared) {
+      this.stats.clearRanks(this.day, this.now());
+      this.ladder = [];
+      this.entry.rank = null;
       this._post('score', { seed: this.day });
+      if (this.mode === 'card') this.events.emit('entry', this.entry);
       this.events.emit('leaderboard', { seed: this.day });
     }
     return cleared;
+  }
+
+  // Staff changed the run length. On the title screen the boards follow at once, otherwise after the run.
+  readsChanged() {
+    if (this.mode !== 'attract') return;
+    this.readCount = this.operatorSettings.get().readsPerRun;
+    this._boardsChanged();
+  }
+
+  _boardsChanged() {
+    this._live();
+    this.events.emit('leaderboard', { seed: this.day });
   }
 
   setTab(tab) {
@@ -347,8 +394,8 @@ export class App {
     this.events.emit('tab', { tab: this.tab });
   }
 
-  topScores({ tab = this.tab, level = this.level, n = 10 } = {}) {
-    return this.leaderboard.top({ seed: tab === 'day' ? this.day : null, level, reads: this.readCount, n });
+  topScores({ tab = this.tab, level = this.level, n = 10, also = null } = {}) {
+    return this.leaderboard.top({ seed: tab === 'day' ? this.day : null, level, reads: this.readCount, n, also });
   }
 
   // Who is next to beat with this many points: the lowest name on today's board that is not beaten yet. null: nobody left.
@@ -360,11 +407,14 @@ export class App {
     if (this.sync) this.sync.post(type, data);
   }
 
+  // run: the row of the card that is on. shown: its title and score are out. done: its name is saved or skipped.
   _live() {
+    const card = this.mode === 'card';
     const drill = this.mode === 'play' && this.session && this.session.phase === 'drill' ? this.session.drill : null;
     const live = {
       seed: this.day, mode: this.mode, level: this.level, reads: this.readCount, wave: drill ? drill.wave : null,
-      points: drill ? drill.points : null, finale: !!drill && drill.finale, t: this.now(),
+      points: drill ? drill.points : card ? this.report.score : null, finale: !!drill && drill.finale, t: this.now(),
+      run: card && this.entry.saved ? this.entry.saved.id : null, shown: card && this.cardShown, done: card && this.entry.closed,
     };
     try { this.storage.setItem(LIVE_KEY, JSON.stringify(live)); } catch { /* full or blocked: the message below still goes out */ }
     this._post('live', live);
@@ -372,6 +422,8 @@ export class App {
 
   dispose() {
     if (this.mode === 'play') this._finishSession(true);
+    this.mode = 'attract';               // the window is closing: the second screen must not wait for this run
+    this._live();
     this._dropSession();
     this._dropDemo();
     this.events.clear();

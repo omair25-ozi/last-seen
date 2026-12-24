@@ -1,5 +1,5 @@
-// Mouse first: one left button does everything. The keyboard is only an extra way to type initials,
-// plus F (full screen), B (second screen) and M (music on/off) for booth staff. Attached once; returns a detach function.
+// Mouse first: one left button does everything. The keyboard is an extra way: Enter starts a run, Space or Enter shoots,
+// letters are the initials; plus F (full screen), B (second screen) and M (music on/off) for booth staff. Attached once; returns a detach function.
 export function attachInput({ win, doc, canvas, renderer, app, audio, ui }) {
   let aimed = false;
   const toStage = (ev) => {
@@ -50,6 +50,12 @@ export function attachInput({ win, doc, canvas, renderer, app, audio, ui }) {
         audio.ensure();
         app.pointer(renderer.pointer.x, renderer.pointer.y);
       }
+    } else if (k === 'Enter') {          // the whole booth works without a mouse button
+      ev.preventDefault();
+      if (ev.repeat) return;
+      audio.ensure();
+      if (app.mode === 'attract') app.startGame();
+      else app.playAgain();
     } else if (k === 'f' || k === 'F') ui.toggleFullscreen();
     else if (k === 'b' || k === 'B') ui.openBoard();
     else if (k === 'm' || k === 'M') audio.setMusicMuted(!audio.musicMuted); // while initials are open M is a letter

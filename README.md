@@ -9,7 +9,7 @@ resets itself for the next fan.
 
 **Play it in the browser: https://omair25-ozi.github.io/last-seen/** (leaderboard screen: https://omair25-ozi.github.io/last-seen/?screen=board)
 
-Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Version 3.5.
+Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Version 3.5.1.
 
 > Fan-made booth game. Not affiliated with or endorsed by Cloud9 or JetBrains.
 > All art and sound is original and made in code. No third-party game names, maps, characters or assets are used.
@@ -19,7 +19,7 @@ Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Versio
 ## How it plays
 
 Controls: **a mouse, left click.** (Space or Enter also shoots where the mouse points, for players who cannot click well.) There is no tutorial to read. On a fan's first run a ghost hand plays one read (WATCH), then
-it is YOUR TURN. Any click skips the demo, and PLAY AGAIN leaves it out. A first run takes about 80 seconds with the demo.
+it is YOUR TURN. Any click skips the demo. After a run, PLAY AGAIN starts at once on the same level, and NEXT PLAYER goes back to the title with the demo and the choice of level. A first run takes about 80 seconds with the demo.
 
 | Wave | What the enemy does in the smoke |
 |---|---|
@@ -83,15 +83,16 @@ monitor the leaderboard opens as a window you can drag. Staff guide in 8 steps: 
 3. **Two screens:** click **2ND SCREEN** on the title screen (or press B). Drag the new window to the second
    monitor and press F11. Both windows must be opened from the same file in the same browser.
 
-**The second screen** shows today's NORMAL top 10, PRO TOP 3, the latest run (with "TYPE YOUR INITIALS" while the player
-is still typing), the wave being played right now, today's player count and how many px off they are on average. When somebody
-takes first place on any level, a **NEW #1** banner crosses the screen.
+**The second screen** shows today's top 10 (NORMAL, or the level that is being played right now), PRO TOP 3, the latest run (with
+"TYPE YOUR INITIALS" while the player is still typing), the wave being played right now, today's player count and how many px off
+they are on average. The run being played climbs the list as a live row. The result appears here only after the player has seen it on
+the card. When somebody takes first place on any level, a **NEW #1** banner crosses the screen. Runs without a name stand on no board.
 
 **Between players nothing needs doing:**
 
 - the card returns to the title screen after 20 seconds without input,
 - a run with no click and no mouse movement for 18 seconds is dropped and nothing is saved,
-- the TODAY board starts fresh at midnight by itself.
+- the TODAY board starts fresh at midnight by itself, also when nobody is playing.
 
 ## Operator panel
 
@@ -99,7 +100,7 @@ Open with **Ctrl+Shift+O** or click the bottom-left corner five times within thr
 **Esc** or the large **CLOSE** button. The game freezes while it is open. The panel can set a real PRO benchmark (three-letter name,
 TIMING, READ and SCORE) or use a clearly labelled **SAMPLE PRO (placeholder)**; select six or nine reads per run; turn sound on/off;
 switch CLASSIC / DEBUG MODE; record a clip; open the board window; export a CSV; and clear today's scores with a second confirmation
-click. Clearing today keeps all-time entries. The CSV contains `initials, score, timing ms, read px, baited, title, level, date-time`;
+click. Clearing today keeps all-time entries. The CSV contains `initials, score, timing ms, read px, baited, title, level, reads, date-time UTC, local date-time`;
 it excludes personal data. Sessions, average session length, abandonments and local storage use are shown in the panel. Settings
 are saved under `lastseen.` and survive reloads.
 
@@ -131,14 +132,14 @@ the queue cannot learn it by watching.
 
 ## Built for a full booth day
 
-`?autobot=500` makes a bot play 500 full sessions in the browser, about 130 times faster than real time, with every screen
+`?autobot=500` makes a bot play 500 full sessions in the browser, about 110 times faster than real time, with every screen
 drawn: title, nine reads, card, initials, leaderboard, title. It uses its own storage, so booth scores are safe.
 
 ![Heap size and frame rate over 500 sessions](docs/soak-chart.svg)
 
-Measured in headless Chrome 159 on a laptop with integrated graphics: 14.3 hours of play in 7 minutes, 0 errors. The heap after
-clean-up was 2.6 MB at session 100 and 2.9 MB at session 500. The average was 123 to 137 fps in every stretch of 50 sessions, and the
-slowest second ran at 101 fps. Raw numbers: [docs/soak-report.json](docs/soak-report.json).
+Measured with v3.5.1 in headless Chrome 159 on a laptop with integrated graphics, while another program was using the computer too:
+14.6 hours of play in 8 minutes, 0 errors. The heap after clean-up was 3 MB at session 100 and 3.3 MB at session 500. The average was
+92 to 126 fps in every stretch of 50 sessions, and the slowest second ran at 64 fps. Raw numbers: [docs/soak-report.json](docs/soak-report.json).
 
 Repeat it: open `dist/last-seen.html?autobot=500` in Chrome started with `--enable-precise-memory-info` (without it Chrome rounds
 the memory numbers), press **Download soak-report.json** at the end, put the file in `docs/` and run `npm run chart`.

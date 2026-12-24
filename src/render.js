@@ -6,7 +6,7 @@ import { createRng } from './rng.js';
 import { num } from './results.js';
 import { calloutSpot, resultSpot, PLAY_AREA, DEMO_AREA, RISE, POINTS_PX, STREAK_PX } from './callout.js';
 import {
-  FONT, SKY, ICE, ORANGE, AMBER, RED, WHITE, TAU, BAND_COLOR, WELL, DECK, WORD_PX, clamp, clamp01, easeOut, pop,
+  FONT, SKY, ICE, ORANGE, AMBER, RED, WHITE, TAU, BAND_COLOR, WELL, DECK, WORD_PX, clamp, clamp01, easeOut, pop, FLOOR_PAST,
   makeSprites, paintArena, paintWord, drawFigure, drawBug, drawOutline, drawHand,
 } from './art.js';
 import { skinName, skinContext, skinCanvases } from './skin.js';
@@ -22,6 +22,7 @@ const CLOUD_EVERY = 1 / 65;              // seconds between two paintings of the
 const GRAVITY = 2600;                    // for sparks and the empty case, in stage pixels
 // The four depths of a cloud, from the floor up. Each drifts as a whole: the higher, the faster and the further.
 const DRIFT = { haze: [0.2, 9], deep: [0.33, 7], body: [0.5, 12], crest: [0.8, 24] }; // radians per second, pixels
+const FAR = 4000;                        // past the edge of any screen
 const RESULT_PX = 220;                   // result words are shown smaller than SHOOT NOW!, so they are painted smaller
 const RESULTS = [...Object.keys(LABELS).map((band) => [LABELS[band], band === 'early' || band === 'late' ? RED : BAND_COLOR[band]]),
   ...Array.from({ length: READS - 2 }, (_, i) => [`x${i + 3} STREAK`, ORANGE])];
@@ -34,7 +35,8 @@ export const VIEW = { x: 40, y: 376, w: 1070, h: (1070 * (H - TOP_BAR)) / W, k: 
 const CLOUD = { x: -200, y: -150, w: W + 400, h: H + 300, k: 0.45 }; // smoke is soft, so less than half size looks the same and costs a fifth
 
 // One short line under the big words between two waves: what is new. Without it the first trick feels unfair.
-const WAVE_LINES = { 2: 'NOW THEY TURN: FOLLOW THE RINGS', 3: 'DECOYS! DON\'T TAKE THE BAIT' };
+const WAVE_LINES = { 2: 'THEY TURN OR STOP. RING = TURN', 3: 'DECOYS! DON\'T TAKE THE BAIT' };
+const DEMO_CUE = 0.6;                    // seconds SHOOT NOW! stays after the ghost's shot
 const PASSED_TIME = 1.4;                 // seconds "PASSED ABC!" stands in the bar
 
 export class Renderer {
@@ -95,9 +97,24 @@ export class Renderer {
     this.layer.width = this.canvas.width;
     this.layer.height = this.canvas.height;
     const g = this.layer.getContext('2d');
+    g.fillStyle = '#060E22';
+    g.fillRect(0, 0, this.layer.width, this.layer.height); // upright screens reach past the painted floor
     this._stageSpace(g);
     this.wells = paintArena(g);
+    this._fadeFloor(g);
     this.stillReady = false;
+  }
+
+  // Where the floor ends above and below the stage it sinks into the dark, instead of stopping at a hard edge.
+  _fadeFloor(g) {
+    if (this.oy / this.scale <= FLOOR_PAST) return;
+    for (const [edge, dir] of [[-FLOOR_PAST, 1], [H + FLOOR_PAST, -1]]) {
+      const fade = g.createLinearGradient(0, edge, 0, edge + dir * 500);
+      fade.addColorStop(0, '#060E22');
+      fade.addColorStop(1, 'rgba(6,14,34,0)');
+      g.fillStyle = fade;
+      g.fillRect(-W, Math.min(edge, edge + dir * 500), W * 3, 500);
+    }
   }
 
   // After a change of skin: paint everything that was painted in advance again.
@@ -266,7 +283,7 @@ export class Renderer {
     this._stageSpace(g);
     this._drawWells(true);
     g.fillStyle = 'rgba(4,9,26,0.45)';     // pushed back, so the title and the button read first
-    g.fillRect(-W, -H, W * 3, H * 3);
+    g.fillRect(-FAR, -FAR, W + 2 * FAR, H + 2 * FAR);
     this._word('LAST SEEN', W / 2, 154, 246, WHITE);
     g.strokeStyle = SKY;
     g.lineWidth = 4;
@@ -454,10 +471,11 @@ export class Renderer {
     ctx.strokeStyle = SKY;
     ctx.lineWidth = 16 * (1 - u);
     ctx.beginPath();
-    ctx.arc(x, y, (190 + 130 * easeOut(u)) * k, 0, TAU);
+    const room = y - TOP_BAR - 10;       // neither the ring nor the punch may slide under the bar
+    ctx.arc(x, y, Math.min((190 + 130 * easeOut(u)) * k, room), 0, TAU);
     ctx.stroke();
     ctx.restore();
-    this._word(text, x, y, 440 * k * (this.reduced ? 1 : 1.7 - 0.7 * pop(t / 0.16)), WHITE, clamp01(t / 0.05) * (1 - 0.5 * u));
+    this._word(text, x, y, Math.min(440 * k * (this.reduced ? 1 : 1.7 - 0.7 * pop(t / 0.16)), room * 2.2), WHITE, clamp01(t / 0.05) * (1 - 0.5 * u));
   }
 
   _figure(x, y, angle, scale, opts) {
@@ -622,15 +640,17 @@ export class Renderer {
       const n = 3 - Math.floor(t);
       // Where SHOOT NOW! will appear, so the eyes are already there.
       if (n >= 1 && !d.early) this._number(String(n), t - Math.floor(t), tm.beat, spot.x, spot.y, (0.55 * spot.size * spot.lines ** 0.4) / 205);
-    } else if (d.phase === 'now') {
-      const u = d.rt - tm.now;
+    } else if (d.phase === 'now' || (area === DEMO_AREA && revealed && burst < DEMO_CUE)) {
+      // The ghost shoots right on NOW. In the demo its cue stays for a moment, or nobody could read what to wait for.
+      const u = revealed ? d.revealAt - tm.now + burst : d.rt - tm.now;
+      const leave = revealed ? clamp01((DEMO_CUE - burst) / 0.15) : 1;
       ctx.save();
       ctx.strokeStyle = ORANGE;
       ctx.globalAlpha = clamp01(1 - u / (tm.late - tm.now)) * (0.65 + 0.35 * Math.cos(u * 40));
       ctx.lineWidth = 28;
       ctx.strokeRect(0, TOP_BAR, W, H - TOP_BAR);
       ctx.restore();
-      const flash = 1 - 0.35 * clamp01(Math.sin(u * 40));
+      const flash = leave * (1 - 0.35 * clamp01(Math.sin(u * 40)));
       const size = spot.size * (0.7 + 0.3 * pop(u / 0.14));
       if (spot.lines === 1) this._word('SHOOT NOW!', spot.x, spot.y, size, AMBER, flash);
       else { this._word('SHOOT', spot.x, spot.y - size * 0.44, size, AMBER, flash); this._word('NOW!', spot.x, spot.y + size * 0.44, size, AMBER, flash); }
@@ -843,9 +863,9 @@ export class Renderer {
   _drawHud(app, s, dt) {
     const ctx = this.ctx;
     ctx.fillStyle = 'rgba(4,9,26,0.97)';
-    ctx.fillRect(-960, -960, W + 1920, 960 + TOP_BAR - 12);
+    ctx.fillRect(-FAR, -FAR, W + 2 * FAR, FAR + TOP_BAR - 12);
     ctx.fillStyle = 'rgba(155,228,255,0.10)';
-    ctx.fillRect(-960, TOP_BAR - 15, W + 1920, 3);
+    ctx.fillRect(-FAR, TOP_BAR - 15, W + 2 * FAR, 3);
     const { drill: d } = s;
     const playing = s.phase === 'drill' || s.phase === 'outro';
     const nine = d.finale && playing;

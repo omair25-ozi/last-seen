@@ -1,5 +1,43 @@
 # Build log
 
+## v3.5.1 after a cold review: 24 Dec 2026
+
+Made with Claude Code in the Claude desktop app, outside WebStorm. A second Claude agent that had not built the game got v3.5 with the
+order to judge it like a strict stranger and to break it. Its score was 7.0 out of 10. What it found, and what was done:
+
+| Found in v3.5 | v3.5.1 |
+|---|---|
+| The second screen showed score and title while the card was still counting them up | It waits for the card. Until then the run keeps its live row |
+| NEW #1 stayed on the second screen when the player skipped or walked away, and could cover the next run | It goes at once, and at the latest with the first points of the next run |
+| A skipped run took a place on the board as "---", so the card could say #1 while the list said 2 | Only runs with a name stand on a board. The player's own run is still marked in the list beside the card |
+| A double click on SAVE started a new run | PLAY AGAIN sleeps for 0.6 s after SAVE |
+| On an upright screen the browser's own colours showed above and below the floor | The floor fades into the dark |
+| CLEAR TODAY'S BOARD left the old places and names to beat | Both start again |
+| After midnight, or after a change to 6 reads, the title kept the old top five until somebody played | It changes by itself |
+| EASY and PRO runs never appeared live on the second screen | The list follows the level being played |
+| In the demo SHOOT NOW! was visible for two frames, because the ghost shoots right on time | It stays for 0.6 s. The count and its ring no longer slide under the bar |
+| "Follow the rings" on the wave 2 card was wrong for enemies that brake | THEY TURN OR STOP. RING = TURN |
+| PLAY AGAIN was the only way on, so the next person got the same level and no demo | NEXT PLAYER beside it goes back to the title |
+| Full storage could drop the best run of all time | The best run of every board and the newest run are dropped last |
+| Small: "1 decoys", WWW ran into the title, LATE BLOOMER quoted points nobody had seen, no reads column in the CSV | Fixed |
+
+Also new: Enter starts a run on the title and plays again on the card, so a whole visit works from the keyboard.
+
+### Checks
+
+- `node --test`: 122 tests passed. 11 new ones in `tests/board.test.js` run a real game and a real second screen together; one old
+  test was replaced by them, and 6 older ones were changed for the new rules.
+- Soak: 500 sessions drawn in Chrome, 14.6 hours of play, 0 errors, heap 3 MB at session 100 and 3.3 MB at session 500,
+  slowest second 64 fps.
+- Looked at in headless Chrome: demo, wave 2 card, card with WWW, an upright 1080x1920 screen, and the second screen before the
+  reveal, after it and after a skip. No errors in the console.
+- `dist/last-seen.html`: 243.1 KB (limit 250).
+
+### Not checked, and known
+
+- No real person has played v3.5.1 yet, and nobody has listened to the new sounds.
+- Not tried on a real touch screen or on two real monitors since v3.5.
+
 ## v3.5 CLOUD 9: 24 Dec 2026
 
 Made with Claude Code in the Claude desktop app, outside WebStorm. Before it, v3.4.1 was played again and judged screen by screen as a

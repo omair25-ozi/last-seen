@@ -28,7 +28,7 @@
     },
     {
       "id": "turn",
-      "caption": "Wave 2: they turn. Follow the rings.",
+      "caption": "Wave 2: they turn or stop. A ring shows a turn.",
       "parts": [
         {
           "clip": "pro",
@@ -332,7 +332,7 @@
               "color": "9BE4FF"
             },
             {
-              "text": "112 of 112 tests pass",
+              "text": "122 of 122 tests pass",
               "x": 1120,
               "y": 250,
               "size": 60,

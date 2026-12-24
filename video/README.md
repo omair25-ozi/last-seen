@@ -1,6 +1,6 @@
 # Contest video: how it was made
 
-`last-seen-contest-v2-draft.mp4`: 2:39, 1920x1080, 60 fps, about -16 LUFS, recorded from v3.5. Captions only, no voice. The MP4 and the raw clips are not in Git.
+`last-seen-contest-v2-draft.mp4`: 2:39, 1920x1080, 60 fps, about -16 LUFS, recorded from v3.5.1. Captions only, no voice. The MP4 and the raw clips are not in Git.
 
 The first cut (`last-seen-contest-v1.mp4`, 2:30, from v3.3 and v3.4.1) mixed two brightness ranges: screencast scenes were full range, the
 others TV range, so some players could show scenes too dark or too bright. Since v2 every part leaves the cutter in the same range (BT.709, TV).
@@ -15,7 +15,7 @@ others TV range, so some players could show scenes too dark or too bright. Since
 | Cut, captions, cards, loudness | ffmpeg |
 | WebStorm still | supplied in `stills/`, not made here |
 
-No stock footage and no AI video. Music and effects are the game's own. The game code was not changed; all clips are from the built v3.5 file.
+No stock footage and no AI video. Music and effects are the game's own. The game code was not changed; all clips are from the built v3.5.1 file.
 
 ## Who plays
 
@@ -37,7 +37,7 @@ AAA, BOT, BBB and so on are sample initials, and the runs already on the board w
 | On screen | From `BUILD_LOG.md` |
 |---|---|
 | 32% / 58% / 89% | v3.5, bot table, NORMAL (31.7, 58.2, 88.7) |
-| 112 of 112 tests, 500-run soak | v3.5 |
+| 122 of 122 tests, 500-run soak | v3.5.1 |
 | 144 fps in play | v3.3, "Speed": waves 1 to 3, headless Chrome, 144 Hz limit. Title, demo and card had 137 to 144 |
 | about 80 s a run | v3.5: first run with the demo, NORMAL, 80.2 s up to the card, simulated |
 | commit f2fc938, v3.4 inspections | Git log, `BUILD_LOG.md` and `docs/JETBRAINS.md` |

@@ -131,3 +131,5 @@ The code is mostly written by AI coding agents (Claude Code), directed and play-
 - A MISS pays nothing. It is the first change of the scoring since v3, and it is on purpose.
 - The rule "two words, nothing to read" on the wave cards was given up for one short line. A trick nobody announced felt unfair.
 - Omair's rule stays: v3.5 goes to `main` only after he has played it.
+- v3.5.1: a cold review found faults on the second screen that every test had missed. Claude chose that a run without a name stands on
+  no board. It is the only rule under which the place on the card, the list and the name to beat always agree.

@@ -14,7 +14,8 @@ You need: a Windows laptop with Chrome (or Edge), a mouse, and a second monitor 
 6. **New day:** the TODAY board starts empty at midnight by itself. All-time scores stay.
 7. **Keep the scores:** close both windows, then copy the folder `booth\profile` to a USB stick: it holds every score.
    To start with empty boards, close both windows and delete `booth\profile`.
-   (Export and reset buttons belong to the operator panel, which is built separately.)
+   The staff panel (Ctrl+Shift+O, or five quick clicks in the bottom-left corner) can also save the scores as a CSV file
+   and clear today's board.
 8. **End of day:** press Alt+F4 in each window, copy the scores (step 7), switch off.
 
 **If something goes wrong:** close both windows with Alt+F4 and start again. The scores are safe.

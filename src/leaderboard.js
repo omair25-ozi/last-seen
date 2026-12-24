@@ -44,19 +44,21 @@ const readsOf = (e) => (e.n === 6 ? 6 : 9);
 const boardKey = (level, reads) => `${levelId(level)}${reads === 6 ? 6 : ''}`;
 const BOARD_KEYS = LEVEL_IDS.flatMap((l) => [boardKey(l, 9), boardKey(l, 6)]);
 
-// One of these boards; leave seed out for ALL-TIME.
-export function topN(entries, { seed = null, level = 'normal', reads = 9, n = 10 } = {}) {
-  return sortEntries(entries.filter((e) => levelId(e.l) === level && readsOf(e) === reads && (!seed || e.seed === seed))).slice(0, n);
+// One of these boards; leave seed out for ALL-TIME. Only runs with a name stand on a board, so every place, rank and
+// name to beat agrees with what people see. also: the id of a run that is listed although nobody has typed a name yet.
+export function topN(entries, { seed = null, level = 'normal', reads = 9, n = 10, also = null } = {}) {
+  return sortEntries(entries.filter((e) => (!e.anonymous || e.id === also) && levelId(e.l) === level && readsOf(e) === reads && (!seed || e.seed === seed))).slice(0, n);
 }
 
 // Keep the store bounded: every board's top 10 (all-time, and for the latest few days), then the best of
 // the rest up to MAX_SCORES. So a quiet EASY board is never pushed out by a busy NORMAL one.
-export function pruneEntries(entries) {
+// newest: the run that has just ended. It stays, or its player could not type a name any more.
+export function pruneEntries(entries, newest = null) {
   const sorted = sortEntries(entries);
   const lastDay = new Map();
   for (const e of sorted) lastDay.set(e.seed, Math.max(lastDay.get(e.seed) ?? 0, e.t));
   const days = new Set([...lastDay].sort((a, b) => b[1] - a[1]).slice(0, KEEP_DAYS).map(([d]) => d));
-  const keep = new Set();
+  const keep = new Set(newest ? [newest] : []);
   const counts = new Map();
   const firstRows = (key, e) => {
     const c = counts.get(key) || 0;
@@ -64,6 +66,7 @@ export function pruneEntries(entries) {
     if (c < KEEP_ROWS) keep.add(e);
   };
   for (const e of sorted) {
+    if (e.anonymous) continue;           // it stands on no board
     const board = boardKey(e.l, readsOf(e));
     firstRows(board, e);
     if (days.has(e.seed)) firstRows(`${board}|${e.seed}`, e);
@@ -122,6 +125,19 @@ function quotaError(error) {
   return error && (error.name === 'QuotaExceededError' || error.name === 'NS_ERROR_DOM_QUOTA_REACHED' || error.code === 22 || error.code === 1014);
 }
 
+// The storage is full: which row is missed least? The lowest score of an earlier day, then of today. The best run of every
+// board and the run that has just ended go last.
+function leastMissed(rows) {
+  const newest = rows.reduce((a, e) => (e.t >= a.t ? e : a));
+  const best = new Map();
+  for (const e of sortEntries(rows)) if (!e.anonymous && !best.has(boardKey(e.l, readsOf(e)))) best.set(boardKey(e.l, readsOf(e)), e);
+  const top = new Set(best.values());
+  const rest = rows.filter((e) => e !== newest);
+  const free = rest.filter((e) => !top.has(e));
+  const pool = [free.filter((e) => e.seed !== newest.seed), free, rest, rows].find((p) => p.length);
+  return pool.reduce((a, e) => (e.s < a.s || (e.s === a.s && e.t < a.t) ? e : a));
+}
+
 function saveScores(storage, entries, onStorageError) {
   const kept = entries.slice();
   while (true) {
@@ -131,9 +147,7 @@ function saveScores(storage, entries, onStorageError) {
       return { ok: true, entries: kept };
     } catch (error) {
       if (quotaError(error) && kept.length) {
-        let oldest = 0;
-        for (let i = 1; i < kept.length; i++) if (kept[i].t < kept[oldest].t) oldest = i;
-        kept.splice(oldest, 1);
+        kept.splice(kept.indexOf(leastMissed(kept)), 1);
         continue;
       }
       reportWriteError(onStorageError, SCORES_KEY, error);
@@ -184,8 +198,9 @@ export function createLeaderboard(storage, { onStorageError = null } = {}) {
   return {
     all: () => load().slice(),
     top: (opts) => topN(load(), opts),
-    latest(seed) {
-      return load().reduce((a, e) => (e.seed === seed && (!a || e.t >= a.t) ? e : a), null);
+    // The newest run of a day. held(entry): leave this one out for now.
+    latest(seed, held = () => false) {
+      return load().reduce((a, e) => (e.seed === seed && (!a || e.t >= a.t) && !held(e) ? e : a), null);
     },
     add({ initials, anonymous = false, score, title, titleText = '', timingMs = null, readPx = null, baited = 0, reads = 9, seed, level = 'normal', t = Date.now() }) {
       if (!anonymous && !isAllowedInitials(initials)) return null;
@@ -194,7 +209,7 @@ export function createLeaderboard(storage, { onStorageError = null } = {}) {
         ...(titleText ? { titleText: String(titleText) } : {}), m: timingMs, d: readPx, b: baited, ...(reads === 6 ? { n: 6 } : {}),
         seed: String(seed), t, id: `${t}-${Math.random().toString(36).slice(2, 8)}`,
       };
-      persist(pruneEntries([...load(), entry]));
+      persist(pruneEntries([...load(), entry], entry));
       return entry;
     },
     updateInitials(id, initials) {
@@ -257,6 +272,10 @@ export function createDayStats(storage, { onStorageError = null } = {}) {
         d.players++;
         if (Number.isFinite(readPx)) { d.pxSum += readPx; d.pxN++; }
       });
+    },
+    // Staff cleared today's board: places are counted from the start again. Players and the average stay.
+    clearRanks(day, t = Date.now()) {
+      change(day, t, (d) => { for (const key of BOARD_KEYS) { d.ranks[key] = []; d.saved[key] = 0; } });
     },
     // Records a saved result and returns { position, total } on today's board for that level and run length.
     addSaved(day, level, score, t = Date.now(), reads = 9) {

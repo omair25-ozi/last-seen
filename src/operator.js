@@ -6,7 +6,7 @@ import { titleName } from './skin.js';
 export const OPERATOR_SETTINGS_KEY = `${STORAGE_PREFIX}operator`;
 export const OPERATOR_STATS_KEY = `${STORAGE_PREFIX}operator-stats`;
 const DEFAULT_SETTINGS = { soundOn: true, readsPerRun: 9 };
-const CSV_HEADER = 'initials,score,timing ms,read px,baited,title,level,date-time UTC,local date-time';
+const CSV_HEADER = 'initials,score,timing ms,read px,baited,title,level,reads,date-time UTC,local date-time';
 
 const cleanSettings = (value) => ({
   soundOn: typeof value?.soundOn === 'boolean' ? value.soundOn : DEFAULT_SETTINGS.soundOn,
@@ -108,7 +108,7 @@ export function toCSV(entries) {
       : '';
     const shownTitle = entry.titleText || titleName(entry.r) || String(entry.r || 'UNKNOWN');
     return [
-      entry.i || '---', entry.s, entry.m, entry.d, entry.b, shownTitle, entry.l,
+      entry.i || '---', entry.s, entry.m, entry.d, entry.b, shownTitle, entry.l, entry.n === 6 ? 6 : 9,
       validDate ? validDate.toISOString() : '', local,
     ].map(csvField).join(',');
   });
@@ -221,6 +221,7 @@ export function createOperatorPanel({ doc, win, app, storage, audio, setSkin, ge
       renderSettings();
     } else if (action === 'reads') {
       settings.update({ readsPerRun: Number(button.dataset.reads) });
+      app.readsChanged?.();
       renderSettings();
     } else if (action === 'skin') {
       setSkin(getSkin() === 'debug' ? 'default' : 'debug');

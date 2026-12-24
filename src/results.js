@@ -23,8 +23,9 @@ const RULES = [
   ['cold', (s) => s.late >= Math.ceil(s.reads.length / 3), (s) => `${s.late} of ${s.reads.length} reads ended without a shot`],
   ['reader', (s) => s.onTime >= Math.ceil(s.reads.length * 7 / 9) && s.readPx <= 45, (s) => `Only ${s.readPx} px off on average`],
   ['metronome', (s) => s.onTime >= Math.ceil(s.reads.length * 7 / 9) && s.offBeat <= 65, (s) => `Shots only ${s.offBeat} ms away from the beat`],
-  ['bloomer', (s) => s.waves[0] <= 2000 && s.waves[2] >= 1500 && s.waves[2] >= s.waves[0] + 200, (s) => `Wave 1: ${num(s.waves[0])} points. Wave 3: ${num(s.waves[2])}`],
-  ['patient', (s) => s.waveOnTime[2] === s.readsPerWave, (s) => `${s.decoys} decoys, 0 bites`],
+  ['bloomer', (s) => s.waves[0] <= 2000 && s.waves[2] >= 1500 && s.waves[2] >= s.waves[0] + 200 && s.wavePoints[2] > s.wavePoints[0],
+    (s) => `Wave 1: ${num(s.wavePoints[0])} points. Wave 3: ${num(s.wavePoints[2])}`],
+  ['patient', (s) => s.waveOnTime[2] === s.readsPerWave, (s) => `${s.decoys} decoy${s.decoys === 1 ? '' : 's'}, 0 bites`],
   ['chaser', () => true, (s) => (s.bestPx === null ? '0 shots on time. They got away' : `Closest read: ${s.bestPx} px`)],
 ];
 
@@ -55,6 +56,7 @@ export function runReport(records, points, level = 'normal') {
     headshots: count('head'),
     bestStreak: Math.max(0, ...records.map((r) => r.streak)),
     waves: [1, 2, 3].map((n) => wave(n).reduce((a, r) => a + r.base, 0)),
+    wavePoints: [1, 2, 3].map((n) => wave(n).reduce((a, r) => a + r.points, 0)), // as the player saw them, with streaks and the double cloud
     waveOnTime: [1, 2, 3].map((n) => wave(n).filter((r) => r.error !== null).length),
     readsPerWave,
     decoys: hasReadDetails

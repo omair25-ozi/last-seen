@@ -29,15 +29,16 @@ test('clearing today removes only today rows and preserves all-time entries', ()
 });
 
 test('CSV exports the displayed title, UTC and local times, and a legacy title fallback', () => {
-  const csv = toCSV([{ i: 'ABC', s: 7, m: -12, d: 24, b: 1, r: 'trigger', titleText: 'TRIGGER HAPPY', l: 'normal', t: 0 }]);
+  const csv = toCSV([{ i: 'ABC', s: 7, m: -12, d: 24, b: 1, r: 'trigger', titleText: 'TRIGGER HAPPY', l: 'normal', n: 6, t: 0 }]);
   const [header, row] = csv.split('\r\n');
-  assert.equal(header, 'initials,score,timing ms,read px,baited,title,level,date-time UTC,local date-time');
+  assert.equal(header, 'initials,score,timing ms,read px,baited,title,level,reads,date-time UTC,local date-time');
   const fields = row.split(',');
   assert.equal(fields[5], 'TRIGGER HAPPY');
-  assert.equal(fields[7], new Date(0).toISOString());
-  assert.match(fields[8], /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$/);
+  assert.equal(fields[7], '6');
+  assert.equal(fields[8], new Date(0).toISOString());
+  assert.match(fields[9], /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$/);
   const legacy = toCSV([{ i: '---', s: 1, r: 'trigger', l: 'normal', t: 0 }]).split('\r\n')[1].split(',');
-  assert.equal(legacy[5], 'TRIGGER HAPPY');
+  assert.deepEqual([legacy[5], legacy[7]], ['TRIGGER HAPPY', '9']);
 });
 
 test('sample and real benchmark labels stay distinct from the PRO BOT fallback', () => {
@@ -45,7 +46,7 @@ test('sample and real benchmark labels stay distinct from the PRO BOT fallback',
   assert.equal(benchmarkLabel({ source: 'real', name: 'ACE' }), 'ACE');
 });
 
-test('corrupt JSON is backed up and quota errors prune oldest scores before failing', () => {
+test('corrupt JSON is backed up and quota errors drop scores before failing', () => {
   const storage = createMemoryStorage();
   storage.setItem(SCORES_KEY, '{broken');
   assert.deepEqual(createLeaderboard(storage).all(), []);

@@ -152,13 +152,14 @@ export const floorSprites = (makeCanvas) => {
   return { deck: sprite(DECK * 2, paintDeck), grate: sprite(WELL, paintGrate) };
 };
 
+export const FLOOR_PAST = 960;             // the floor goes this far past the stage, so odd-shaped screens have no hard edge
 const VIGNETTE = { r0: 420, r1: 1250, a: 0.86 };
 
 // Paints the floor and returns its openings: { x, y, alpha }. sprites: for a still picture, with the deck already in place.
 export function paintArena(g, sprites = null) {
   const rng = createRng('arena');
   const wells = [];
-  const x0 = -960, y0 = -960, x1 = W + 960, y1 = H + 960; // past the stage, so odd-shaped screens have no hard edge
+  const x0 = -FLOOR_PAST, y0 = -FLOOR_PAST, x1 = W + FLOOR_PAST, y1 = H + FLOOR_PAST;
   const bg = g.createLinearGradient(0, 0, W * 0.6, H);
   bg.addColorStop(0, '#071029');
   bg.addColorStop(0.55, '#0B1D40');

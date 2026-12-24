@@ -68,7 +68,9 @@ test('second screen: the run being played climbs the list as one more row', () =
   const at = (patch, now = 2000) => withLive(rows, { ...live, ...patch }, now, { day: 'd' }).map((e) => e.i);
   assert.deepEqual(at({}), ['AAA', 'BBB', 'NOW'], 'a tie stays behind');
   assert.deepEqual(at({ points: 501 }), ['AAA', 'NOW', 'BBB']);
-  for (const patch of [{ points: 0 }, { mode: 'card' }, { level: 'pro' }, { reads: 6 }, { seed: 'other' }]) assert.deepEqual(at(patch), ['AAA', 'BBB'], JSON.stringify(patch));
+  for (const patch of [{ points: 0 }, { mode: 'card', done: true }, { mode: 'attract' }, { level: 'pro' }, { reads: 6 }, { seed: 'other' }]) assert.deepEqual(at(patch), ['AAA', 'BBB'], JSON.stringify(patch));
+  assert.deepEqual(at({ mode: 'card' }), ['AAA', 'BBB', 'NOW'], 'it keeps its place until the name is saved');
+  assert.match(listRows(withLive(rows, { ...live, mode: 'card', shown: true }, 2000, { day: 'd' }), 10), /TYPING NAME/);
   assert.deepEqual(at({}, 90000), ['AAA', 'BBB'], 'old news');
   const full = Array.from({ length: 10 }, (_, i) => ({ id: `${i}`, i: 'AAA', s: 1000 - i }));
   assert.equal(withLive(full, { ...live, points: 2000 }, 2000, { day: 'd' }).length, 10);
