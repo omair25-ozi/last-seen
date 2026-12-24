@@ -6,10 +6,12 @@ Goal: close the biggest holes in the tests of v3.5.1 before the contest deadline
 **The game must not change for the player:** same rules, same scores, same texts, same pictures.
 
 ## Where we are (measured on 24 Dec 2026, Node 24, `node --test --experimental-test-coverage`)
-All files: 88.6% of lines. The holes:
+The files the tests load: 88.6% of lines. **With the two files no test loads (`main.js`, `soakview.js`): 83.9% of `src/`.**
+Always report the second number too; it is the honest one. The holes:
 
 | File | Lines covered | What is missing |
 |---|---|---|
+| `src/main.js` | 0% (never loaded) | the start: address options, first screen, resize, hidden tab |
 | `src/ui.js` | 23% | title screen, level buttons, initials entry, SKIP, the result card's buttons, NEXT PLAYER |
 | `src/cardfx.js` | 28% | the count-up on the card |
 | `src/recorder.js` | 37% | the case "this browser cannot record" and stopping early |
@@ -28,7 +30,7 @@ All files: 88.6% of lines. The holes:
 - Each test checks something a fan or a booth worker would notice. For example: SKIP saves the run without a name;
   initials accept three letters only; Enter does not start a new run while somebody types a name; NEXT PLAYER clears the name.
 - Do not write tests that only call a function to raise the number.
-- Goal: `ui.js` above 80%, all files above 93%. If a part is not worth testing, say which and why.
+- Goal: `ui.js` above 80%, all of `src/` (unloaded files counted) above 90%. If a part is not worth testing, say which and why.
 
 ## 3. If a test finds a bug
 Fix it with the smallest change, keep the test, and write one line about it in BUILD_LOG ("found by a new test: ...").
