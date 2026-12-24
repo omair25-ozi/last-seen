@@ -13,6 +13,9 @@ const BUILD = join(HERE, 'build');
 const RAW = join(HERE, 'raw');
 const FPS = 60, FADE = 0.2, LUFS = -16, PEAK = -2.5;
 const NAVY = '0x050B1E';
+// Recorder clips, screencasts and stills come with different colour settings. All parts leave with the same one, or players
+// show some scenes too dark or too bright.
+const SAME = 'scale=in_range=auto:in_color_matrix=auto:out_range=tv:out_color_matrix=bt709';
 const PIC = { w: 1600, h: 900, x: 160 };   // the picture; the caption band under it never covers the game
 const FONTS = { bold: 'C:/Windows/Fonts/segoeuib.ttf', heavy: 'C:/Windows/Fonts/seguibli.ttf' };
 const run = promisify(execFile);
@@ -104,7 +107,7 @@ async function renderPart(scene, part, i, last, musicAt) {
   }
   const a = inputs.filter((x) => x === '-i').length - 1;
   const fi = i === 0 ? FADE : 0, fo = last ? FADE : 0;       // fades between scenes, hard cuts inside one
-  graph.push(`[v0]${fi ? `fade=t=in:d=${fi},` : ''}${fo ? `fade=t=out:st=${(dur - fo).toFixed(3)}:d=${fo},` : ''}format=yuv420p[v]`);
+  graph.push(`[v0]${fi ? `fade=t=in:d=${fi},` : ''}${fo ? `fade=t=out:st=${(dur - fo).toFixed(3)}:d=${fo},` : ''}${SAME},format=yuv420p,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709[v]`);
   graph.push(`[${a}:a]aresample=48000:async=1:first_pts=0,${cut('a', soundFrom, dur)},aformat=channel_layouts=stereo,apad,atrim=0:${dur},afade=t=in:d=${fi || 0.04},afade=t=out:st=${(dur - (fo || 0.04)).toFixed(3)}:d=${fo || 0.04}[a]`);
   await ff(['-v', 'error', ...inputs.map(String), '-filter_complex', graph.join(';'), '-map', '[v]', '-map', '[a]', '-frames:v', String(Math.round(dur * FPS)),
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-g', String(FPS), '-c:a', 'pcm_s16le', out]);

@@ -268,7 +268,7 @@ const SHOTS = {
     await p.record();
     await wait(500);
     await p.click(960, 540);
-    await p.until('__lastSeen.app.session && __lastSeen.app.session.wave === 3 && __lastSeen.app.session.drill.index === 8', 150000);
+    await p.until('__lastSeen.app.session && __lastSeen.app.session.wave === 3 && __lastSeen.app.session.drill.index >= 6', 150000);
     // The board through the screencast: two clip recorders at once were too much for the graphics chip (black pictures).
     const stop = await screencast(b, 'board');
     await p.until('__lastSeen.app.cardReady', 60000);

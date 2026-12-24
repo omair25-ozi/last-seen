@@ -1,5 +1,5 @@
 {
-  "output": "last-seen-contest-v1.mp4",
+  "output": "last-seen-contest-v2-draft.mp4",
   "music": "title",
   "scenes": [
     {
@@ -10,7 +10,7 @@
           "clip": "title",
           "at": "start",
           "from": 0.4,
-          "dur": 6.5
+          "dur": 5
         }
       ]
     },
@@ -28,13 +28,13 @@
     },
     {
       "id": "turn",
-      "caption": "They turn.",
+      "caption": "Wave 2: they turn. Follow the rings.",
       "parts": [
         {
           "clip": "pro",
           "at": "read:3",
-          "from": 0.3,
-          "dur": 6.85
+          "from": -2.1,
+          "dur": 9
         }
       ]
     },
@@ -64,13 +64,13 @@
     },
     {
       "id": "decoy",
-      "caption": "Wave 3 lies to you.",
+      "caption": "Wave 3: decoys. This one was baited.",
       "parts": [
         {
           "clip": "first",
-          "at": "read:8",
-          "from": 0.3,
-          "dur": 6.85
+          "at": "read:6",
+          "from": -2.1,
+          "dur": 8.6
         }
       ]
     },
@@ -87,14 +87,46 @@
       ]
     },
     {
+      "id": "cloud9",
+      "caption": "The last cloud is CLOUD 9: double points.",
+      "parts": [
+        {
+          "clip": "pro",
+          "at": "read:8",
+          "from": -2.1,
+          "dur": 10
+        }
+      ]
+    },
+    {
       "id": "card",
-      "caption": "Your card shows the truth: where every enemy really was.",
+      "caption": "Your card shows the truth, read by read.",
       "parts": [
         {
           "clip": "first",
           "at": "mode:card",
           "from": 0.3,
           "dur": 8.7
+        }
+      ]
+    },
+    {
+      "id": "live",
+      "caption": "The second screen follows the run live.",
+      "parts": [
+        {
+          "clip": "board",
+          "at": "mode:card",
+          "from": -21.1,
+          "dur": 3.6,
+          "zoom": true
+        },
+        {
+          "clip": "board",
+          "at": "mode:card",
+          "from": -5.4,
+          "dur": 5,
+          "zoom": true
         }
       ]
     },
@@ -112,27 +144,20 @@
     },
     {
       "id": "board",
-      "caption": "Booth-ready: offline board, auto-reset, about 78 s a run.",
+      "caption": "Works offline and resets itself. About 80 s a run.",
       "parts": [
         {
           "clip": "board",
           "at": "mode:card",
-          "from": -1.6,
-          "dur": 5,
-          "zoom": true
-        },
-        {
-          "clip": "board",
-          "at": "mode:card",
-          "from": 8.4,
-          "dur": 3,
+          "from": 6.6,
+          "dur": 3.8,
           "zoom": true
         },
         {
           "clip": "booth",
           "at": "mode:attract",
           "from": -3,
-          "dur": 6
+          "dur": 5.5
         }
       ]
     },
@@ -156,7 +181,7 @@
           "clip": "seed",
           "at": "start",
           "from": 1.5,
-          "dur": 4.5,
+          "dur": 4,
           "zoom": true
         }
       ]
@@ -185,7 +210,7 @@
       "parts": [
         {
           "still": "webstorm-project",
-          "dur": 4
+          "dur": 3.5
         }
       ]
     },
@@ -195,7 +220,7 @@
       "parts": [
         {
           "still": "webstorm-junie-v3.2-done",
-          "dur": 6
+          "dur": 5.5
         }
       ]
     },
@@ -205,7 +230,7 @@
       "parts": [
         {
           "still": "webstorm-commit-v3.2",
-          "dur": 4
+          "dur": 3.5
         }
       ]
     },
@@ -215,7 +240,7 @@
       "parts": [
         {
           "still": "webstorm-junie-v3.4-done",
-          "dur": 6
+          "dur": 5.5
         }
       ]
     },
@@ -225,7 +250,7 @@
       "parts": [
         {
           "still": "webstorm-decisions",
-          "dur": 4
+          "dur": 3.5
         }
       ]
     },
@@ -234,7 +259,7 @@
       "caption": "Tuned with simulated players.",
       "parts": [
         {
-          "dur": 11,
+          "dur": 9,
           "card": [
             {
               "text": "SCORE, % OF THE BEST POSSIBLE",
@@ -251,7 +276,7 @@
               "in": 0.5
             },
             {
-              "text": "39%",
+              "text": "32%",
               "x": 800,
               "y": 230,
               "size": 92,
@@ -267,7 +292,7 @@
               "in": 1.1
             },
             {
-              "text": "61%",
+              "text": "58%",
               "x": 800,
               "y": 380,
               "size": 92,
@@ -283,7 +308,7 @@
               "in": 1.7
             },
             {
-              "text": "90%",
+              "text": "89%",
               "x": 800,
               "y": 530,
               "size": 92,
@@ -307,7 +332,7 @@
               "color": "9BE4FF"
             },
             {
-              "text": "105 of 105 tests pass",
+              "text": "112 of 112 tests pass",
               "x": 1120,
               "y": 250,
               "size": 60,
@@ -344,7 +369,7 @@
       "caption": "Play it: omair25-ozi.github.io/last-seen",
       "parts": [
         {
-          "dur": 9,
+          "dur": 7,
           "card": [
             {
               "text": "LAST SEEN",

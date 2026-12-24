@@ -1,6 +1,9 @@
 # Contest video: how it was made
 
-`last-seen-contest-v1.mp4`: 2:30, 1920x1080, 60 fps, about -16 LUFS. Captions only, no voice. The MP4 and the raw clips are not in Git.
+`last-seen-contest-v2-draft.mp4`: 2:39, 1920x1080, 60 fps, about -16 LUFS, recorded from v3.5. Captions only, no voice. The MP4 and the raw clips are not in Git.
+
+The first cut (`last-seen-contest-v1.mp4`, 2:30, from v3.3 and v3.4.1) mixed two brightness ranges: screencast scenes were full range, the
+others TV range, so some players could show scenes too dark or too bright. Since v2 every part leaves the cutter in the same range (BT.709, TV).
 
 ## Tools
 
@@ -12,7 +15,7 @@
 | Cut, captions, cards, loudness | ffmpeg |
 | WebStorm still | supplied in `stills/`, not made here |
 
-No stock footage and no AI video. Music and effects are the game's own. The game code was not changed; the clips are from the built v3.3 file; `first`, `booth` and `board` were recorded again from v3.4.1 (new replay marks and banner).
+No stock footage and no AI video. Music and effects are the game's own. The game code was not changed; all clips are from the built v3.5 file.
 
 ## Who plays
 
@@ -22,7 +25,7 @@ AAA, BOT, BBB and so on are sample initials, and the runs already on the board w
 
 | Clip | What it is |
 |---|---|
-| `pro` | pro bot, seed `v1941`: HEADSHOTs, turn, brake, decoy ignored |
+| `pro` | pro bot, seed `v1941`: HEADSHOTs, turn, brake, decoy ignored, CLOUD 9 |
 | `first` | first-timer bot, seed `v541`: double-back MISS, BAITED, TRIGGER HAPPY card |
 | `booth` + `board` | one pro bot run on a normal booth day, and the second screen during that run |
 | `panel` | level buttons, five corner clicks, 6 READS, a six-read run |
@@ -33,17 +36,17 @@ AAA, BOT, BBB and so on are sample initials, and the runs already on the board w
 
 | On screen | From `BUILD_LOG.md` |
 |---|---|
-| 39% / 61% / 90% | v3, table "Bots", NORMAL (39.2, 61.4, 89.7). v3.3 says nine-read scores have not moved |
-| 105 of 105 tests, 500-run soak | v3.4 and v3.4.1 (the Node soak) |
+| 32% / 58% / 89% | v3.5, bot table, NORMAL (31.7, 58.2, 88.7) |
+| 112 of 112 tests, 500-run soak | v3.5 |
 | 144 fps in play | v3.3, "Speed": waves 1 to 3, headless Chrome, 144 Hz limit. Title, demo and card had 137 to 144 |
-| about 78 s a run | v3, "Run length": first run with the demo, NORMAL, 77.6 s up to the card, simulated |
+| about 80 s a run | v3.5: first run with the demo, NORMAL, 80.2 s up to the card, simulated |
 | commit f2fc938, v3.4 inspections | Git log, `BUILD_LOG.md` and `docs/JETBRAINS.md` |
 
 Scores inside the game pictures are whatever that run scored.
 
 ## Changed from the shot list
 
-- "about 72 s a player" is now "about 78 s a run". 72 s is PLAY AGAIN without the demo; a new fan gets the demo.
+- "about 72 s a player" is now "about 80 s a run". A new fan gets the demo; PLAY AGAIN without it is about 74 s.
 - "every path, every shot" is now "where every enemy really was". Since v3.1 the card shows only the last read with path and shot, the others as dots.
 - "They brake. They turn." is now turn first, then brake: the order in the recorded run.
 
