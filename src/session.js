@@ -7,8 +7,8 @@ import { runReport } from './results.js';
 import { LEVELS, levelId } from './levels.js';
 import { INTRO_TIME, HERO_TIME, TURN_TIME, OUTRO_TIME } from './config.js';
 
-// Attract footage: a straight run, a trick and a decoy.
-const TEASER = (reads) => [reads[1], reads[3], reads.find((r) => r.decoy)];
+// Attract footage: a straight run, a trick and a decoy, if possible the one of the last cloud.
+const TEASER = (reads) => [reads[1], reads[3], reads.findLast((r) => r.decoy)];
 
 export class Session {
   // demos: show the ghost demo first. short: the trimmed version the attract screen loops.

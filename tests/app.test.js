@@ -43,8 +43,12 @@ test('full flow: attract -> three waves -> card -> initials -> leaderboard -> at
   assert.equal(app.mode, 'attract');
   assert.equal(app.session, null);
   assert.equal(JSON.parse(storage.getItem(SCORES_KEY)).length, 1);
-  assert.deepEqual(posts.filter(([t]) => t === 'live').map(([, d]) => d.wave || d.mode),
+  const live = posts.filter(([t]) => t === 'live').map(([, d]) => d);
+  assert.deepEqual(live.map((d) => d.wave || d.mode).filter((v, i, a) => v !== a[i - 1]),
     ['attract', 'play', 1, 2, 3, 'card', 'attract'], 'the second screen hears every step');
+  const points = live.filter((d) => d.wave).map((d) => d.points);
+  assert.deepEqual(points, points.slice().sort((a, b) => a - b), 'and the score of the run while it grows');
+  assert.equal(points.at(-1), app.leaderboard.all()[0].s);
 });
 
 test('the click that starts a run is not a shot, nor are clicks during the intro or before the enemy moves', () => {
@@ -167,7 +171,7 @@ test('second screen status line', () => {
   assert.equal(line(60000), 'NEXT PLAYER: YOU?', 'stale news is dropped');
   const lines = new Set();
   playThrough(app, BOTS.good, 'x', { onTick() { if (app.mode === 'play') lines.add(line()); } });
-  assert.deepEqual([...lines], [1, 2, 3].map((n) => `NOW PLAYING: WAVE ${n}`));
+  assert.deepEqual([...lines], [...[1, 2, 3].map((n) => `NOW PLAYING: WAVE ${n}`), 'CLOUD 9: DOUBLE POINTS']);
   assert.equal(liveText(null, 0).on, false);
 });
 

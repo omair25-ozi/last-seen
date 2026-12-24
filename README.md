@@ -9,7 +9,7 @@ resets itself for the next fan.
 
 **Play it in the browser: https://omair25-ozi.github.io/last-seen/** (leaderboard screen: https://omair25-ozi.github.io/last-seen/?screen=board)
 
-Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Version 3.3.
+Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Version 3.5.
 
 > Fan-made booth game. Not affiliated with or endorsed by Cloud9 or JetBrains.
 > All art and sound is original and made in code. No third-party game names, maps, characters or assets are used.
@@ -19,18 +19,20 @@ Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Versio
 ## How it plays
 
 Controls: **a mouse, left click.** (Space or Enter also shoots where the mouse points, for players who cannot click well.) There is no tutorial to read. On a fan's first run a ghost hand plays one read (WATCH), then
-it is YOUR TURN. Any click skips the demo, and PLAY AGAIN leaves it out. A first run takes about 78 seconds with the demo.
+it is YOUR TURN. Any click skips the demo, and PLAY AGAIN leaves it out. A first run takes about 80 seconds with the demo.
 
 | Wave | What the enemy does in the smoke |
 |---|---|
 | **1** | Runs straight on, faster each time. In the first reads it shimmers through the smoke |
 | **2** | Brakes and stops, turns off once, or **doubles back**. Each has a fair hint: footprints that bunch up, or a ripple where it is now heading |
 | **3** | A mix, plus **decoys**: a hollow runner without a weapon bursts out during 3-2-1. Shoot it and you were BAITED. The real enemy is still in there |
+| **CLOUD 9** | The ninth and last cloud is sky blue and pays **double**. A lost run can still be saved, a safe one can still be lost |
 
-- One shot per read: HEADSHOT (under 30 px off), HIT (60), CLOSE (120), MISS. Before NOW is TOO EARLY, after the window TOO LATE.
+- One shot per read: HEADSHOT (under 30 px off), HIT (60), CLOSE (120), MISS. A MISS pays nothing and says how far off it was. Before NOW is TOO EARLY, after the window TOO LATE.
   A click up to 0.15 s before NOW still counts.
 - A read is worth up to 1000 points: 850 for the place, 150 for the beat. Three good reads in a row start a streak: x1.1, rising to
-  x1.5 at most. A perfect nine-read run on NORMAL is 11,500.
+  x1.5 at most. The last cloud counts twice. A perfect nine-read run on NORMAL is 13,000.
+- The bar at the top names the next player to beat on today's board: BEAT KAI 6,400, then PASSED KAI!, up to YOU ARE #1.
 
 **Difficulty**
 
@@ -42,12 +44,12 @@ One click anywhere on the title screen starts NORMAL. Two buttons under CLICK TO
 | Enemy shimmers through the smoke | reads 1-3 | reads 1-2 | read 1 |
 | Score multiplier, so the same player gets about the same score | 0.98 | 1 | 1.02 |
 
-Each level has its own leaderboard, and the card carries a level badge.
+Each level has its own leaderboard, quick runs of six reads have theirs, and the card carries a level badge.
 
 **The card**
 
-- The **truth replay**, three seconds long: all but the last read land one after another as faint dots where the enemy was, then your
-  last read in full, with its hidden path and your shot. A click skips it.
+- The **truth replay**, three seconds long: the reads land one after another where the enemy really was. Each is called out (HIT +861)
+  while the score grows, and CLOUD 9 is shown in full, with its hidden path and your shot. A click skips it.
 - **TIMING**: average time off the beat over all shots, for example "38 ms early". **READ**: average distance from the enemy over the
   shots that were on time, for example "SHARP 41 px". **SCORE**, and BAITED if it happened.
 - One title with the reason in your own numbers. The first rule that fits wins:

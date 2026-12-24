@@ -17,6 +17,7 @@ export const WAVES = 3;
 export const PER_WAVE = 3;
 export const READS = WAVES * PER_WAVE;
 export const DECOYS = 2;                  // reads of wave 3 with a decoy
+export const FINAL_MULT = 2;              // the last cloud, CLOUD 9, pays double
 export const LABELS = { head: 'HEADSHOT', hit: 'HIT', close: 'CLOSE', miss: 'MISS', early: 'TOO EARLY', bait: 'BAITED', late: 'TOO LATE' };
 
 const HIDDEN_RUN = 2.4;                   // speed scale x hidden seconds: hidden distance is the same on every level
@@ -148,7 +149,7 @@ function makeDecoy({ smoke }, tm, rng) {
   return { at, end, angle: way.angle, x: way.x, y: way.y, speed: Math.min(430, (way.room + 50) / (end - at)) };
 }
 
-function makeRead(plan, index, { ghost, decoy }, tm, rng, perWave = PER_WAVE) {
+function makeRead(plan, index, { ghost, decoy, final }, tm, rng, perWave = PER_WAVE) {
   const speed = rng.range(plan.speed[0], plan.speed[1]) * (HIDDEN_RUN / (tm.late - tm.watch));
   const full = speed * (tm.late - tm.spot);
   const turn = plan.type === 'turn';
@@ -161,7 +162,7 @@ function makeRead(plan, index, { ghost, decoy }, tm, rng, perWave = PER_WAVE) {
     ? rng.range(570, 630)
     : rng.range(BOX.y0 + Math.max(0, -dy), BOX.y1 - Math.max(0, dy));
   const wave = Math.floor(index / perWave) + 1;
-  const read = { index, wave, type: plan.type, ghost, speed, x, y, angle, angle2: angle, turnAt: 0, ripple: null, decoy: null };
+  const read = { index, wave, final, type: plan.type, ghost, speed, x, y, angle, angle2: angle, turnAt: 0, ripple: null, decoy: null };
   if (turn) {
     read.angle2 = angle + (rng.chance(0.5) ? 1 : -1) * rng.range(0.8, 0.95);
     read.turnAt = tm.count + rng.range(0.25, 0.7) * tm.beat;
@@ -206,6 +207,7 @@ export function generateReads(seed, cfg = LEVELS.normal, readCount = READS) {
   return plan.map((p, i) => makeRead(p, i, {
     ghost: i < perWave ? cfg.ghosts[i] || 0 : 0,
     decoy: i >= waveThreeStart && !calm.includes(i),
+    final: i === plan.length - 1,
   }, tm, rng, perWave));
 }
 
@@ -217,11 +219,12 @@ export function demoRead(tm) {
 
 // ---------- scoring ----------
 const PLACE_POINTS = 850, BEAT_POINTS = 150;
-// Up to 850 for the place and up to 150 for the beat.
+// Up to 850 for the place and up to 150 for the beat. A MISS is a miss: nothing.
 export function readPoints(error, offMs = 0) {
-  const place = Math.max(0, 1 - Math.pow(Math.max(0, error - 12) / 270, 0.9));
+  if (error >= CLOSE_PX) return 0;
+  const place = 1 - Math.pow(Math.max(0, error - 12) / 270, 0.9);
   const beat = Math.max(0, 1 - Math.max(0, Math.abs(offMs) - 40) / 360);
-  return place ? Math.round(PLACE_POINTS * place + BEAT_POINTS * beat) : 0;
+  return Math.round(PLACE_POINTS * place + BEAT_POINTS * beat);
 }
 
 export const bandFor = (error) => (error < BULLSEYE_PX ? 'head' : error < HIT_PX ? 'hit' : error < CLOSE_PX ? 'close' : 'miss');
@@ -230,8 +233,8 @@ export const bandFor = (error) => (error < BULLSEYE_PX ? 'head' : error < HIT_PX
 export const MAX_STREAK_MULT = 1.5;
 export const streakMult = (n) => (n < 3 ? 1 : Math.min(MAX_STREAK_MULT, 1 + (n - 2) / 10));
 
-// The best score a run can reach on NORMAL: nine perfect reads.
-export const maxScore = (readCount = READS) => Array.from({ length: readCount }, (_, i) => 1000 * streakMult(i + 1)).reduce((a, b) => a + b, 0);
+// The best score a run can reach on NORMAL: nine perfect reads, the last one double.
+export const maxScore = (readCount = READS) => Array.from({ length: readCount }, (_, i) => 1000 * streakMult(i + 1) * (i === readCount - 1 ? FINAL_MULT : 1)).reduce((a, b) => a + b, 0);
 export const MAX_SCORE = maxScore();
 
 export class SmokeDrill {
@@ -242,7 +245,7 @@ export class SmokeDrill {
     const all = script ? script.reads : generateReads(seed, cfg, readCount);
     this.reads = pick ? pick(all) : all;
     this.readsPerWave = this.reads.length / 3;
-    this.cards = !pick;                   // wave cards
+    this.cards = !pick && !script;        // wave cards and the CLOUD 9 card
     this.emit = emit;
     this.points = 0;
     this.streak = 0;                      // HEADSHOTs and HITs in a row
@@ -256,7 +259,9 @@ export class SmokeDrill {
     const before = i ? this.reads[i - 1].wave : 0;
     this.index = i;
     this.newWave = this.read.wave !== before;
-    if (this.newWave && i && this.cards) this.waveLeft = WAVE_TIME;
+    this.finale = !!this.read.final && this.cards;
+    this.newFinale = this.finale;
+    if ((this.newWave || this.finale) && i && this.cards) this.waveLeft = WAVE_TIME;
     this.rt = 0;                          // time inside this read
     this.beats = 0;
     this.steps = 0;
@@ -291,6 +296,7 @@ export class SmokeDrill {
     if (this.done) return;
     const { tm, read: r } = this;
     if (this.newWave) { this.newWave = false; this.emit('wave', { wave: r.wave, card: this.waveLeft > 0 }); }
+    if (this.newFinale) { this.newFinale = false; this.emit('finale', { read: r }); }
     if (this.waveLeft > 0) {
       this.waveLeft -= dt;
       if (this.waveLeft > 0) return;
@@ -361,7 +367,7 @@ export class SmokeDrill {
     this.streak = band === 'head' || band === 'hit' ? this.streak + 1 : 0;
     const mult = streakMult(this.streak);
     const base = click ? readPoints(error, click.offMs) : 0;
-    const points = Math.round(base * mult * this.mult);
+    const points = Math.round(base * mult * this.mult * (this.read.final ? FINAL_MULT : 1));
     this.points += points;
     const o = {
       band, label: LABELS[band], x: shot ? shot.x : null, y: shot ? shot.y : null, tx: e.x, ty: e.y,

@@ -1,6 +1,7 @@
 // DOM overlays on the 1920 x 1080 stage: attract text, result card, initials, leaderboard.
 // Every listener is attached once at boot (event delegation), so playing many games adds nothing.
-import { RESULTS_IDLE, REPLAY_START, CARD_SCORE } from './config.js';
+import { RESULTS_IDLE, REPLAY_START, REPLAY_TIME, CARD_SCORE } from './config.js';
+import { BAND_COLOR } from './art.js';
 import { titleName, skinName } from './skin.js';
 import { num, timingText, readText } from './results.js';
 import { Replay } from './replay.js';
@@ -8,8 +9,8 @@ import { LEVELS } from './levels.js';
 import { CardFx } from './cardfx.js';
 import { createOperatorPanel } from './operator.js';
 
-const COUNT_UP = 0.75;                  // seconds the score counts up before it lands
-const CONFETTI_PERCENT = 60;            // of the best possible score
+const STATS_EARLY = 0.75;               // the small numbers come this many seconds before the title lands
+const CONFETTI_PERCENT = 55;            // of the best possible score
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -24,14 +25,33 @@ export function listRows(entries, n, markId, markClass) {
   for (let i = 0; i < n; i++) {
     const e = entries[i];
     html += e
-      ? `<li class="${e.id === markId ? markClass : ''}"><span class="pos">${i + 1}</span><span class="ini">${esc(e.i)}</span><span class="role">${titleName(e.r)}</span><span class="score">${num(e.s)}</span></li>`
+      ? `<li class="${e.id === 'live' ? 'live-row' : e.id === markId ? markClass : ''}"><span class="pos">${i + 1}</span><span class="ini">${esc(e.i)}</span><span class="role">${e.note || titleName(e.r)}</span><span class="score">${num(e.s)}</span></li>`
       : `<li class="empty"><span class="pos">${i + 1}</span><span class="ini">---</span><span class="role"></span><span class="score">-</span></li>`;
   }
   return html;
 }
 
+// Under the leaderboard: how little was missing. That is what makes people press PLAY AGAIN.
+export function chaseText(entries, score) {
+  const ahead = entries.filter((e) => !e.anonymous && e.s >= score);
+  if (!ahead.length) return 'NOBODY IS AHEAD OF YOU TODAY';
+  const next = ahead.reduce((a, e) => (e.s < a.s ? e : a));
+  return `${num(next.s - score + 1)} MORE BEATS ${next.i}`;
+}
+
+// What the replay on the card calls out while read i lands, and the score up to there. t: seconds into the replay.
+export function cardCall(reads, t) {
+  const step = REPLAY_TIME / reads.length;
+  const i = Math.min(reads.length - 1, Math.floor(t / step));
+  if (i < 0) return { i, score: 0, text: '', band: null };
+  const before = reads.slice(0, i).reduce((a, r) => a + r.points, 0);
+  const r = reads[i];
+  return { i, band: r.band, score: Math.round(before + r.points * Math.min(1, (t - i * step) / (step * 0.6))), text: `${r.label}${r.points ? ` +${num(r.points)}` : ''}` };
+}
+
 // The small PRO TOP 3 list on the title and on the second screen.
 export function miniRows(entries, n = 3) {
+  if (!entries.length) return '<li class="none">NOBODY YET</li>';
   return Array.from({ length: n }, (_, i) => {
     const e = entries[i];
     return `<li class="${e ? '' : 'empty'}"><i>${i + 1}</i><span>${e ? esc(e.i) : '---'}</span><b>${e ? num(e.s) : '-'}</b></li>`;
@@ -42,7 +62,7 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
   const $ = (id) => doc.getElementById(id);
   const el = {
     attract: $('attract'), ticker: $('ticker'), card: $('card'), report: $('report'),
-    entry: $('entry'), slots: $('slots'), err: $('entry-err'), keys: $('keys'),
+    chase: $('chase'), entry: $('entry'), slots: $('slots'), err: $('entry-err'), keys: $('keys'),
     tagline: $('tagline'), protop: $('protop'), rankTitle: $('rank-title'), ranks: $('ranks'), rankList: $('rank-list'), idle: $('idle'),
   };
   for (const ch of LETTERS) {
@@ -83,13 +103,13 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
     el.report.innerHTML = `
       <div class="c-top"><b>LAST SEEN</b><span>${esc(r.event)} &nbsp; ${dateText(r.date)}</span><em class="badge ${r.level}">${LEVELS[r.level].name}</em></div>
       <div class="c-pic"></div>
-      <div class="c-title c-late">${titleName(r.title)}</div>
+      <div class="c-title">&nbsp;</div>
       <div class="c-row">
         <div>
           <div class="c-why c-late">${esc(r.reason)}</div>
           <div class="c-stats c-late">${tile('', 'TIMING', timingText(r.timingMs))}${tile('', 'READ', readText(r.readPx))}${r.baited ? tile('c-bait', 'BAITED', r.baited) : ''}</div>
         </div>
-        ${tile('c-score c-late', 'SCORE', '0')}
+        ${tile('c-score', 'SCORE', '0')}
       </div>
       <div class="c-foot"><span class="c-ini blank">_ _ _</span><span class="c-hint">TYPE YOUR INITIALS</span><span class="c-pro c-late">${esc(pro.label)}${pro.label === 'PRO BOT' ? ' ON THE SAME READS' : ''}:<br>${timingText(pro.timingMs)} · ${readText(pro.readPx)} · ${num(pro.score)}</span><span class="c-rank"></span></div>`;
     const q = (s) => el.report.querySelector(s);
@@ -97,7 +117,7 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
     replay.load(r.reads);
     replay.draw(0);
     live = {
-      score: r.score, shown: 0, scoreEl: q('.c-score b'), counts: [q('.c-stats'), q('.c-score')], title: r.title, titleEl: q('.c-title'), party: r.percent >= CONFETTI_PERCENT,
+      score: r.score, shown: 0, call: -1, reads: r.reads, scoreEl: q('.c-score b'), stats: q('.c-stats'), title: r.title, titleEl: q('.c-title'), party: r.percent >= CONFETTI_PERCENT,
       late: [...el.report.querySelectorAll('.c-late')], ini: q('.c-ini'), hint: q('.c-hint'), rank: q('.c-rank'), landed: false,
     };
     el.report.style.animation = 'none';  // restart the entrance animation
@@ -129,6 +149,7 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
     el.rankTitle.textContent = `${LEVELS[app.level].name} BOARD`;
     for (const b of el.ranks.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === app.tab);
     el.rankList.innerHTML = listRows(app.topScores(), 10, app.entry.saved && app.entry.saved.id, 'me');
+    el.chase.textContent = app.report ? chaseText(app.topScores({ tab: 'day', n: 300 }).filter((e) => e.id !== app.entry.saved?.id), app.report.score) : '';
   }
 
   const offs = [
@@ -191,13 +212,22 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
     fx.frame(dt);
     const t = app.cardT;
     replay.draw(reduced ? Infinity : t - REPLAY_START);
-    if (!live.landed && t >= CARD_SCORE - COUNT_UP) {
-      const shown = Math.round(live.score * Math.min(1, (t - (CARD_SCORE - COUNT_UP)) / COUNT_UP));
-      for (const n of live.counts) n.classList.add('on');
-      if (shown !== live.shown) { live.shown = shown; live.scoreEl.textContent = num(shown); }
+    if (!live.landed && t >= REPLAY_START && t < CARD_SCORE) { // the score grows read by read, together with the picture
+      const { i, score, text: call, band } = cardCall(live.reads, t - REPLAY_START);
+      if (i !== live.call) {
+        live.call = i;
+        live.titleEl.textContent = call;
+        live.titleEl.style.color = BAND_COLOR[band];
+      }
+      if (score !== live.shown) { live.shown = score; live.scoreEl.textContent = num(score); }
     }
+    if (!live.landed && t >= CARD_SCORE - STATS_EARLY) live.stats.classList.add('on');
     if (!live.landed && t >= CARD_SCORE) {
       live.landed = true;
+      live.scoreEl.textContent = num(live.score);
+      live.titleEl.textContent = titleName(live.title);
+      live.titleEl.style.color = '';
+      live.titleEl.classList.add('land');
       for (const n of live.late) n.classList.add('on');
       if (!reduced && live.party) fx.confetti();
     }
@@ -217,7 +247,7 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
     refreshSkin() {
       el.tagline.textContent = `${skinName() === 'debug' ? 'DEBUG MODE. ' : ''}WHERE ARE THEY NOW?`;
       if (!live) return;
-      live.titleEl.textContent = titleName(live.title);
+      if (live.landed) live.titleEl.textContent = titleName(live.title);
       renderEntry();
     },
     detach() {

@@ -1,5 +1,5 @@
-// The TRUTH REPLAY on the result card. The reads land one after another: the first eight as faint dots where the
-// enemy was, the last one in full with its hidden path and the shot, so the finished picture has one thing to look at.
+// The TRUTH REPLAY on the result card. The reads land one after another: the first eight as marks where the enemy
+// was, the last one (CLOUD 9) in full with its hidden path and the shot, so the finished picture has one thing to look at.
 // It only reads the report. t = seconds since the replay started; anything past the end draws the finished picture.
 import { W, H, TOP_BAR, REPLAY_TIME } from './config.js';
 import { hiddenPath } from './smoke.js';
@@ -98,10 +98,10 @@ export class Replay {
   _dot(r, age) {
     const { g } = this;
     const k = pop(age / 0.2);
-    g.globalAlpha = 0.55;
-    g.fillStyle = rgba(BAND_COLOR[r.band], 0.5);
-    g.beginPath(); g.arc(r.tx, r.ty, Math.max(0, 13 * k), 0, TAU); g.fill();
-    replayMark(g, r.tx, r.ty, r.band, 0.65 * k);
+    g.globalAlpha = age < 0.3 ? 1 : 0.7;   // bright while it lands
+    g.fillStyle = rgba(BAND_COLOR[r.band], 0.28);
+    g.beginPath(); g.arc(r.tx, r.ty, Math.max(0, 34 * k), 0, TAU); g.fill();
+    replayMark(g, r.tx, r.ty, r.band, 1.15 * k);
     g.globalAlpha = 1;
   }
 
@@ -136,6 +136,17 @@ export class Replay {
       g.fillStyle = WHITE;
       g.beginPath(); g.arc(r.tx, r.ty, 19, 0, TAU); g.fill();
       if (r.x !== null) replayMark(g, r.x, r.y, r.band, 0.6 + 0.9 * pop(age / 0.32));
+      const low = r.ty > (TOP + H) / 2;     // its name, on the side with more room
+      g.globalAlpha = u;
+      g.font = '700 62px Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Segoe UI", system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 12;
+      g.strokeStyle = 'rgba(3,7,20,0.85)';
+      const at = [this.items.length === 9 ? 'CLOUD 9' : 'LAST CLOUD', Math.max(190, Math.min(W - 190, r.tx)), r.ty + (low ? -84 : 92)];
+      g.strokeText(...at);
+      g.fillStyle = SKY;
+      g.fillText(...at);
     }
     g.restore();
   }
@@ -148,7 +159,7 @@ export class Replay {
     g.textAlign = 'left';
     g.textBaseline = 'middle';
     g.fillStyle = WHITE;
-    g.fillText('YOUR LAST READ', 40, TOP + 52);
+    g.fillText(`YOUR ${this.items.length || 9} READS`, 40, TOP + 52);
     let x = 46;
     g.beginPath(); g.arc(x, H - 33, 13, 0, TAU); g.fill();
     g.fillStyle = SKY;

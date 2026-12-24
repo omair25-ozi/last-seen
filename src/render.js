@@ -3,6 +3,7 @@
 import { W, H, TOP_BAR, INTRO_TIME, HERO_TIME, TURN_TIME, WAVE_TIME, OUTRO_TIME, WIPE_TIME } from './config.js';
 import { enemyAt, decoyAt, hiddenPath, smokeDepth, READS, LABELS } from './smoke.js';
 import { createRng } from './rng.js';
+import { num } from './results.js';
 import { calloutSpot, resultSpot, PLAY_AREA, DEMO_AREA, RISE, POINTS_PX, STREAK_PX } from './callout.js';
 import {
   FONT, SKY, ICE, ORANGE, AMBER, RED, WHITE, TAU, BAND_COLOR, WELL, DECK, WORD_PX, clamp, clamp01, easeOut, pop,
@@ -26,11 +27,15 @@ const RESULTS = [...Object.keys(LABELS).map((band) => [LABELS[band], band === 'e
   ...Array.from({ length: READS - 2 }, (_, i) => [`x${i + 3} STREAK`, ORANGE])];
 // Every big word of a run. They are painted on the title screen, one at a time, so no word costs time during a read.
 const WORDS = [['LAST SEEN', WHITE], ['?', AMBER], ['SHOOT NOW!', AMBER], ['SHOOT', AMBER], ['NOW!', AMBER], ['3', WHITE], ['2', WHITE], ['1', WHITE],
-  ['YOUR TURN', AMBER], ['WAVE 2', WHITE], ['WAVE 3', WHITE], ...RESULTS.map(([text, color]) => [text, color, RESULT_PX])];
+  ['YOUR TURN', AMBER], ['WAVE 2', WHITE], ['WAVE 3', WHITE], ['CLOUD 9', SKY], ['LAST CLOUD', SKY], ...RESULTS.map(([text, color]) => [text, color, RESULT_PX])];
 // The window on the title screen that shows the attract footage: the field without the space for the HUD. Nothing of the
 // footage is drawn outside it, and no text or button stands on it (the other half of the layout is in styles.css).
 export const VIEW = { x: 40, y: 376, w: 1070, h: (1070 * (H - TOP_BAR)) / W, k: 1070 / W };
 const CLOUD = { x: -200, y: -150, w: W + 400, h: H + 300, k: 0.45 }; // smoke is soft, so less than half size looks the same and costs a fifth
+
+// One short line under the big words between two waves: what is new. Without it the first trick feels unfair.
+const WAVE_LINES = { 2: 'NOW THEY TURN: FOLLOW THE RINGS', 3: 'DECOYS! DON\'T TAKE THE BAIT' };
+const PASSED_TIME = 1.4;                 // seconds "PASSED ABC!" stands in the bar
 
 export class Renderer {
   constructor({ canvas, ctx, makeCanvas }) {
@@ -54,6 +59,7 @@ export class Renderer {
     this.clock = 0;                      // visual time; pauses during hit-stop
     this.burst = 0;                      // visual time since the smoke burst
     this.shownPoints = 0;
+    this.beaten = { name: null, id: null, t: 9 }; // the name to beat, and how long ago the last one was passed
     this.smoke = null;                   // puffs of the current read
     const dust = createRng('motes');
     this.motes = Array.from({ length: 26 }, () => ({ x: dust.range(0, W), y: dust.range(0, H), v: dust.range(8, 30), r: dust.range(1.5, 3.5) }));
@@ -117,6 +123,7 @@ export class Renderer {
   attach(session) {
     this.fx.length = 0;
     this.stop = this.slow = this.shake = this.kick = this.flash = this.burst = this.shownPoints = 0;
+    this.beaten = { name: null, id: null, t: 9 };
     this.smoke = null;
     const on = {
       shot: (s, demo) => this._onShot(s, demo ? session.demo.drill : session.drill, demo),
@@ -189,7 +196,15 @@ export class Renderer {
       this._add({ type: 'hitmark', x: o.x, y: o.y, color: head ? RED : WHITE, life: 0.35 });
     }
     if (head && !this.reduced) this.slow = SLOW_MO;
-    if (at && at.points) this._text(`+${o.points}`, at.points, POINTS_PX, WHITE, 1.2);
+    if (drill.read.final && (head || o.band === 'hit')) { // CLOUD 9 is worth a bigger bang
+      this._sparks(o.tx, o.ty, 34, [SKY, ICE, WHITE], 1.5);
+      for (let i = 0; i < 3; i++) this._ring(o.tx, o.ty, 20, 420 + i * 170, i ? SKY : WHITE, 0.6 + i * 0.12, 14, 0.06 + i * 0.09);
+      this.flash = 1;
+    }
+    if (at && at.points) {               // a MISS pays nothing, so it says how far off it was
+      if (o.points) this._text(`+${num(o.points)}`, at.points, POINTS_PX, drill.read.final ? AMBER : WHITE, 1.2);
+      else this._text(`${Math.round(o.error)} PX OFF`, at.points, 54, WHITE, 1.2);
+    }
     if (at && at.streak) this._text(`x${o.streak} STREAK`, at.streak, STREAK_PX, ORANGE, 1.4);
   }
 
@@ -296,7 +311,7 @@ export class Renderer {
     if (!demo) this._drawWipe(s);
     if (!demo) {
       this._stageSpace(ctx);
-      this._drawHud(s, dt);
+      this._drawHud(app, s, dt);
     }
     if (ghost || (demo && s.phase === 'intro')) return;
     if (cursor) this._drawCrosshair(cursor.x, cursor.y, s.phase === 'intro' ? 0.5 : 1);
@@ -544,18 +559,20 @@ export class Renderer {
       g.setTransform(c * K, s * K, -s * K, c * K, (smoke.x + dx - CLOUD.x) * K, (smoke.y + dy - CLOUD.y) * K);
       g.drawImage(img, -ha, -hb, ha * 2, hb * 2);
     };
+    const nine = !!read.final;           // CLOUD 9 is sky blue
+    const puffs = nine ? this.sprites.puffs9 : this.sprites.puffs;
     layer(DRIFT.haze, 0);
-    for (const p of cloud.haze) put(p, this.sprites.puffs[p.img], p.size, 0.3);
+    for (const p of cloud.haze) put(p, puffs[p.img], p.size, 0.3);
     layer(DRIFT.deep, 2);
-    for (let i = 0; i < cloud.body.length; i += 3) put(cloud.body[i], this.sprites.base, cloud.body[i].size * 1.25, 1, 12, 16);
+    for (let i = 0; i < cloud.body.length; i += 3) put(cloud.body[i], nine ? this.sprites.base9 : this.sprites.base, cloud.body[i].size * 1.25, 1, 12, 16);
     layer(DRIFT.body, 4);
-    for (const p of cloud.body) put(p, this.sprites.puffs[p.img], p.size, 0.78);
+    for (const p of cloud.body) put(p, puffs[p.img], p.size, 0.78);
     g.globalCompositeOperation = 'source-atop';
     tint(this.sprites.core, 0.75, 34, 46, 0.92, 40);
     tint(this.sprites.rim, 0.55, 46, 58, 0.86, 190);
     g.globalCompositeOperation = 'source-over';
     layer(DRIFT.crest, 1);
-    for (const p of cloud.crest) put(p, this.sprites.crest, p.size, 0.5, -10, -14);
+    for (const p of cloud.crest) put(p, nine ? this.sprites.crest9 : this.sprites.crest, p.size, nine ? 0.62 : 0.5, -10, -14);
     if (skinName() === 'debug') cloud.body.forEach((p, i) => { if (i % 2) put(p, this.sprites.code[i % this.sprites.code.length], 170, 0.42); });
     g.globalCompositeOperation = 'destination-over'; // under it all: a soft shadow on the floor, thrown away from the light
     g.globalAlpha = 0.8 * fade;
@@ -765,7 +782,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  // Between two waves: two words, nothing to read.
+  // Between two waves, and before the last cloud: two big words and one short line.
   _drawWave(d) {
     const t = WAVE_TIME - d.waveLeft;
     const inn = this.reduced ? 1 : easeOut(t / 0.22);
@@ -773,9 +790,19 @@ export class Renderer {
     const ctx = this.ctx;
     ctx.save();
     ctx.globalAlpha = 1 - out;
-    this._band(inn, 420, 770);
+    this._band(inn, 340, 830);
     ctx.restore();
-    this._word(`WAVE ${d.wave}`, W / 2 + (1 - inn) * 500, 595, 330, WHITE, inn * (1 - out));
+    const alpha = inn * (1 - out), slide = (1 - inn) * 500;
+    const line = this.reduced ? 1 : pop((t - 0.3) / 0.2); // the line lands a moment after the words
+    if (d.finale) {
+      const beat = this.reduced ? 1 : 1 + 0.03 * Math.max(0, Math.cos(t * 9));
+      this._glow('sky', W / 2, 510, 1500, 0.55 * alpha);
+      this._word(this._lastCloud(d), W / 2 + slide, 510, (d.reads.length === READS ? 350 : 262) * beat, SKY, alpha); // LAST CLOUD is longer
+      if (t > 0.3) this._type('DOUBLE POINTS', W / 2, 745, 130 * line, AMBER, alpha);
+      return;
+    }
+    this._word(`WAVE ${d.wave}`, W / 2 + slide, 520, 330, WHITE, alpha);
+    if (t > 0.3) this._type(WAVE_LINES[d.wave] || '', W / 2, 745, 88 * line, AMBER, alpha);
   }
 
   // The ghost: a see-through hand that clicks, and the word WATCH.
@@ -813,7 +840,7 @@ export class Renderer {
     }
   }
 
-  _drawHud(s, dt) {
+  _drawHud(app, s, dt) {
     const ctx = this.ctx;
     ctx.fillStyle = 'rgba(4,9,26,0.97)';
     ctx.fillRect(-960, -960, W + 1920, 960 + TOP_BAR - 12);
@@ -821,7 +848,8 @@ export class Renderer {
     ctx.fillRect(-960, TOP_BAR - 15, W + 1920, 3);
     const { drill: d } = s;
     const playing = s.phase === 'drill' || s.phase === 'outro';
-    this._type(`WAVE ${d.wave}`, 48, 45, 60, WHITE, 1, 'left');
+    const nine = d.finale && playing;
+    this._type(nine ? this._lastCloud(d) : `WAVE ${d.wave}`, 48, 45, 60, nine ? SKY : WHITE, 1, 'left');
     this.shownPoints += (s.points - this.shownPoints) * Math.min(1, dt * 14);
     if (Math.abs(s.points - this.shownPoints) < 1) this.shownPoints = s.points;
     this._type(Math.round(this.shownPoints).toLocaleString('en-US'), W - 48, 45, 68, AMBER, 1, 'right');
@@ -829,6 +857,7 @@ export class Renderer {
     const readCount = d.reads.length;
     const perWave = d.readsPerWave;
     const start = readCount === READS ? W / 2 - 262 : W / 2 - (readCount * 54 + 2 * 26) / 2;
+    this._drawRival(app, s, dt, start - 42);
     for (let i = 0; i < readCount; i++) { // reads in three groups; finished ones take the colour of their result
       const rec = d.records[i];
       const x = start + i * 54 + Math.floor(i / perWave) * 26;
@@ -837,6 +866,11 @@ export class Renderer {
       ctx.moveTo(x + 9, 32); ctx.lineTo(x + 50, 32); ctx.lineTo(x + 41, 56); ctx.lineTo(x, 56);
       ctx.closePath();
       ctx.fill();
+      if (i < readCount - 1) continue;   // the last cloud pays double, and everybody can see it coming
+      ctx.strokeStyle = SKY;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      this._type('x2', x + 62, 45, 34, SKY, 1, 'left');
     }
     const left = s.phase === 'drill' ? 1 - d.progress : s.phase === 'outro' ? 0 : 1;
     ctx.fillStyle = 'rgba(155,228,255,0.12)';
@@ -844,6 +878,22 @@ export class Renderer {
     ctx.fillStyle = left < 0.2 ? ORANGE : SKY;
     ctx.fillRect(0, TOP_BAR - 12, W * left, 12);
     if (left > 0 && left < 1) this._glow(left < 0.2 ? 'orange' : 'sky', W * left, TOP_BAR - 6, 90, 0.9);
+  }
+
+  _lastCloud(d) { return d.reads.length === READS ? 'CLOUD 9' : 'LAST CLOUD'; }
+
+  // The next name to beat on today's board. It changes while you play, so the people in the line have somebody to cheer for.
+  _drawRival(app, s, dt, x) {              // x: right edge
+    if (!app.ladder || !app.ladder.length) return;
+    const rival = app.rival(s.points), b = this.beaten;
+    b.t += dt;
+    const id = rival ? rival.id : 'none';
+    if (b.id !== null && b.id !== id) { b.t = 0; b.passed = b.name; }
+    b.id = id;
+    b.name = rival ? rival.i : null;
+    if (b.t < PASSED_TIME) this._type(`PASSED ${b.passed}!`, x, 45, 46 * (0.8 + 0.2 * pop(b.t / 0.2)), ORANGE, 1, 'right');
+    else if (rival) this._type(`BEAT ${rival.i} ${num(rival.s)}`, x, 45, 40, ICE, 0.9, 'right');
+    else this._type('YOU ARE #1', x, 45, 46, ORANGE, 0.75 + 0.25 * Math.cos(this.clock * 6), 'right');
   }
 
   _drawCrosshair(x, y, alpha = 1) {

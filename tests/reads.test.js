@@ -171,13 +171,14 @@ test('slow count: a beep on each beat, three beats of 0.75 s on NORMAL, a card b
   near(T.now - T.count, 3 * 0.75);
   near(T.late - T.now, 1);
   let t = 0;
-  const beats = [], nows = [], waves = [];
-  const d = new SmokeDrill({ seed: 'len', emit: (type, p) => { if (type === 'beat') beats.push(t); if (type === 'now') nows.push(t); if (type === 'wave') waves.push([p.wave, p.card]); } });
+  const beats = [], nows = [], waves = [], finals = [];
+  const d = new SmokeDrill({ seed: 'len', emit: (type, p) => { if (type === 'beat') beats.push(t); if (type === 'now') nows.push(t); if (type === 'wave') waves.push([p.wave, p.card]); if (type === 'finale') finals.push(p.read.index); } });
   let card = 0;
   for (; !d.done; t += DT) { d.update(DT); if (d.phase === 'wave') { card += DT; assert.equal(d.click(5, 5), null, 'no shot during a wave card'); } }
   assert.deepEqual([beats.length, nows.length], [3 * READS, READS]);
   assert.deepEqual(waves, [[1, false], [2, true], [3, true]]);
-  near(card, 2 * WAVE_TIME, 3 * DT);
+  assert.deepEqual(finals, [READS - 1], 'the last cloud has its own card');
+  near(card, 3 * WAVE_TIME, 4 * DT);
   for (let i = 0; i < 3; i++) near([...beats.slice(1, 3), nows[0]][i] - beats[i], 0.75, 2 * DT);
 });
 
@@ -261,6 +262,8 @@ test('bands at 30, 60 and 120 px; points never rise with the error or with the t
   assert.deepEqual([29, 31, 59, 61, 119, 121].map(bandFor), ['head', 'hit', 'hit', 'close', 'close', 'miss']);
   assert.equal(readPoints(0, 0), 1000);
   assert.equal(readPoints(500, 0), 0, 'good timing alone is worth nothing');
+  assert.ok(readPoints(119.9) > 600);
+  assert.equal(readPoints(120), 0, 'a MISS is a miss');
   let last = Infinity;
   for (let e = 0; e < 600; e++) { const p = readPoints(e); assert.ok(p <= last && p >= 0 && Number.isInteger(p)); last = p; }
   last = Infinity;
@@ -281,7 +284,7 @@ test('streak: from the third good read on, x1.1 up to x1.5 and never more; anyth
   };
   const perfect = play(-1);
   assert.deepEqual(perfect.records.map((r) => r.streak), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  assert.deepEqual(perfect.records.map((r) => r.points), [1000, 1000, 1100, 1200, 1300, 1400, 1500, 1500, 1500]);
+  assert.deepEqual(perfect.records.map((r) => r.points), [1000, 1000, 1100, 1200, 1300, 1400, 1500, 1500, 3000], 'the last cloud pays double');
   assert.equal(perfect.points, MAX_SCORE);
   assert.deepEqual(play(4).records.map((r) => r.streak), [1, 2, 3, 4, 0, 1, 2, 3, 4], 'a CLOSE is not a hit');
   assert.ok(Math.abs(play(-1, 'pro').points / MAX_SCORE - LEVELS.pro.mult) < 0.001);

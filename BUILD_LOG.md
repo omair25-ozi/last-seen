@@ -1,5 +1,50 @@
 # Build log
 
+## v3.5 CLOUD 9: 24 Dec 2026
+
+Made with Claude Code in the Claude desktop app, outside WebStorm. Before it, v3.4.1 was played again and judged screen by screen as a
+strict stranger. These were the weak points, and what was done about them:
+
+| Weak point in v3.4.1 | v3.5 |
+|---|---|
+| Read 9 felt like read 4: the run just stopped | The last cloud is **CLOUD 9**: its own card, a sky blue cloud, a heartbeat under the count, double points |
+| MISS still paid about 500 points | A MISS pays 0 and says how far off it was: 150 PX OFF |
+| The first trick of wave 2 felt unfair, nobody had said that they turn | One short line on the wave cards: NOW THEY TURN: FOLLOW THE RINGS / DECOYS! DON'T TAKE THE BAIT |
+| Nothing to chase during a run | The bar names the next player to beat on today's board, then PASSED KAI!, then YOU ARE #1 |
+| The second screen only said WAVE 2 during a run | The run being played climbs the leaderboard as a live row |
+| The lower half of the card was empty for three seconds | The replay calls out every read while the score grows, and the title lands at the end. Bigger marks |
+| Six-read and nine-read runs shared one board | Separate boards, ranks and names to beat |
+| After the initials there was no reason to play again | 1,485 MORE BEATS ZED above PLAY AGAIN |
+
+### Scores change on purpose
+
+The bot fingerprints of v3.1 to v3.4.1 no longer hold. 200 seeded runs each, mean score as % of the best possible 13,000 (was 11,500):
+
+| Bot | EASY | NORMAL | PRO | NORMAL target |
+|---|---:|---:|---:|---|
+| random | 0.2 | 0.1 | 0.1 | below 10 |
+| realFirstTimer | 32.6 | 31.7 | 31.2 | 28-45 (was 35-50) |
+| good | 58.4 | 58.2 | 58.5 | 55-75 (was 60-75) |
+| pro | 87.3 | 88.7 | 90.1 | 85-95 |
+
+Two targets were lowered, because a MISS pays nothing now. Clicking at random is worth nothing at all, and the distance between a
+first-timer, a good player and a pro is larger than before. The last cloud brings 11 to 21% of a score.
+
+### Checks
+
+- `node --test`: 112 tests passed (105 before, 7 new in `tests/finale.test.js`; 6 older ones were changed for the new rules).
+- Soak: 500 sessions, 11.2 hours of play in one go, heap 8.1 MB at the start and 8.8 MB at the end.
+- Played in headless Chrome: a full run on two seeds, a six-read run at 1280x720, the second screen, DEBUG MODE. No errors in the console.
+- Looking at the pictures found three faults the tests did not: LAST CLOUD was wider than the screen, NOBODY YET. YOU? ran out of
+  its box on the second screen, and the second screen said LAST CLOUD in a nine-read run. All fixed.
+- The longest possible run was 0.2 s over the booth limit with cards of 2.4 s, so the cards are 2.2 s and the limit stayed.
+- `dist/last-seen.html`: 238.1 KB (limit 250).
+
+### Not checked, and known
+
+- No real person has played v3.5 yet, and nobody has listened to the new sounds.
+- Scores saved with v3.4.1 on the same computer stay on the board although the scale is new. CLEAR TODAY'S BOARD removes today's.
+
 ## v3.4.1 check by eye: 23 Dec 2026
 
 Made with Claude Code outside WebStorm, after Junie's v3.4 pass. Junie's log says that no visual check in a browser was

@@ -67,6 +67,7 @@ h2 { font-size: 40px; letter-spacing: 0.12em; color: var(--ice); }
 .mini li i { font-size: 30px; font-style: normal; color: var(--dim); }
 .mini li b { color: var(--amber); }
 .mini li.empty { opacity: 0.35; }
+.mini li.none { display: block; color: var(--dim); white-space: nowrap; }
 .ticker {
   position: absolute; left: 0; right: 0; top: 942px; height: 84px; display: flex; align-items: center; justify-content: center; gap: 44px;
   background: rgba(4, 12, 34, 0.86); border-top: 3px solid var(--line); border-bottom: 3px solid var(--line);
@@ -118,6 +119,8 @@ h2 { font-size: 40px; letter-spacing: 0.12em; color: var(--ice); }
 .c-late.on { opacity: 1; }
 /* The title and the score are the two biggest things on the whole screen: nothing else may be larger than 100px. */
 .c-title { margin-top: 10px; font-size: 128px; line-height: 0.92; font-style: italic; color: var(--amber); white-space: nowrap; }
+.c-title.land { animation: land 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.4); transform-origin: 0 60%; }
+@keyframes land { from { transform: scale(1.35); opacity: 0.2; } }
 .c-row { display: grid; grid-template-columns: 1fr 372px; gap: 16px; height: 146px; }
 .c-why { font-size: 36px; line-height: 50px; color: #fff; white-space: nowrap; }
 .c-stats { display: flex; gap: 12px; margin-top: 6px; }
@@ -156,12 +159,15 @@ button.primary:hover, .actions button.primary:hover { filter: brightness(1.15); 
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
 .tabs button { height: 60px; font-size: 34px; color: var(--dim); background: rgba(155, 228, 255, 0.08); }
 .tabs button.on { background: var(--sky); color: var(--navy); }
-.again { width: 100%; height: 104px; font-size: 56px; font-style: italic; margin-top: 18px; }
+.chase { height: 44px; margin-top: 12px; font-size: 35px; line-height: 48px; text-align: center; color: var(--amber); white-space: nowrap; }
+.again { width: 100%; height: 104px; font-size: 56px; font-style: italic; margin-top: 8px; }
 .idle { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 28px; color: var(--dim); }
 
 .lb li { display: grid; align-items: center; background: rgba(155, 228, 255, 0.05); }
 .lb li.me, .lb li.fresh { background: linear-gradient(90deg, rgba(255, 122, 26, 0.55), rgba(255, 122, 26, 0.12)); }
 .lb li.empty { opacity: 0.35; }
+.lb li.live-row { color: #1B0A00; background: linear-gradient(100deg, #FF7A1A, #FFB057); } /* the run that is on right now */
+.lb li.live-row span { color: #1B0A00; }
 .lb .pos { color: var(--dim); }
 .lb .score { text-align: right; color: var(--amber); }
 .ranks h2 { font-size: 36px; line-height: 1; text-align: center; margin-bottom: 14px; }
@@ -255,5 +261,5 @@ body[data-mode="board"] {
 .operator-hint { margin: 6px 0 0; color: var(--dim); font-size: 16px; text-align: right; letter-spacing: 0.05em; }
 
 @media (prefers-reduced-motion: reduce) {
-  .cta, .live.on, .card, .card::before, .b-banner { animation: none; }
+  .cta, .live.on, .card, .card::before, .c-title.land, .b-banner { animation: none; }
 }

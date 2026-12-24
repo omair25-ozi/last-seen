@@ -122,3 +122,12 @@ The code is mostly written by AI coding agents (Claude Code), directed and play-
   No scores or written answers were collected.
 - The video was cut again from v3.4.1 clips. The first try was thrown away: the recorder's own fake clicks were ignored
   by the new second-finger rule. Real mouse clicks were then checked on the live page and work.
+
+## 24 Dec 2026: v3.5 CLOUD 9
+- Omair: "start game". He let Claude look for the weak points and fix them alone while he was away. The choices below are Claude's
+  and wait for his play-test.
+- The ninth cloud became CLOUD 9 with double points. The name was already hiding in the design: nine reads, nine clouds. It gives the
+  run an ending and the game a reason to stand at this booth and no other. The game still says that it is fan-made.
+- A MISS pays nothing. It is the first change of the scoring since v3, and it is on purpose.
+- The rule "two words, nothing to read" on the wave cards was given up for one short line. A trick nobody announced felt unfair.
+- Omair's rule stays: v3.5 goes to `main` only after he has played it.

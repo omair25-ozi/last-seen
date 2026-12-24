@@ -51,6 +51,8 @@ export class App {
     this.tab = 'day';
     this.report = null;
     this.level = 'normal';              // level of the current or last run
+    this.readCount = this.operatorSettings.get().readsPerRun; // reads in the current or last run
+    this.ladder = [];                   // today's board when the run started, lowest first
     this.day = this._today();
     this.paused = false;
     this.sessionStarted = false;
@@ -85,11 +87,13 @@ export class App {
     this.tab = 'day';
     if (!again) this.level = levelId(level);
     this.starts++;
+    this.readCount = this.operatorSettings.get().readsPerRun;
+    this.ladder = this.topScores().filter((e) => !e.anonymous && e.s > 0).reverse();
     this.sessionElapsed = 0;
     this.operatorStats.start(this.day);
     this.sessionStarted = true;
     const seed = this.fixedSeed || `${this.day}#${this.stats.get(this.day).players}.${this.starts}`;
-    this.session = new Session({ seed, level: this.level, demos: !again, readCount: this.operatorSettings.get().readsPerRun });
+    this.session = new Session({ seed, level: this.level, demos: !again, readCount: this.readCount });
     this._wire(this.session);
     this.events.emit('session', { session: this.session });
     this._setMode('play');
@@ -106,6 +110,7 @@ export class App {
     this.report = null;
     this.tab = 'day';
     this.level = 'normal';
+    this.readCount = this.operatorSettings.get().readsPerRun;
     if (!this.demo) this._newDemo();
     this._setMode('attract');
   }
@@ -145,6 +150,14 @@ export class App {
       else if (phase === 'outro') a.sfx('runEnd');
     });
     ev.on('wave', ({ card }) => { if (card) a.sfx('intro'); this._live(); });
+    ev.on('finale', () => { a.sfx('finale'); this._live(); });
+    let passed = 0;                       // names on the ladder left behind in this run
+    ev.on('reveal', () => {
+      const now = this.ladder.filter((e) => e.s < session.points).length;
+      if (now > passed) a.sfx('pass');
+      passed = now;
+      this._live();
+    });
     const sounds = this._sounds();
     for (const type of Object.keys(sounds)) ev.on(type, sounds[type]);
     ev.on('demo', ({ type, payload }) => { if (sounds[type]) sounds[type](payload); }); // the ghost makes the same sounds
@@ -158,7 +171,7 @@ export class App {
       read: () => a.sfx('hiss'),
       step: ({ x }) => a.sfx('step', { pan: pan(x) }),
       enterSmoke: () => a.sfx('swallow'),
-      beat: ({ n }) => a.sfx('beep', { step: 3 - n }),
+      beat: ({ n, read }) => a.sfx('beep', { step: 3 - n, heart: !!read.final }),
       now: () => a.sfx('beep', { now: true }),
       ripple: ({ x }) => a.sfx('footstep', { pan: pan(x) }),
       decoy: ({ x }) => a.sfx('breakout', { pan: pan(x) }),
@@ -189,7 +202,7 @@ export class App {
     };
     this.entry.saved = this.leaderboard.add({
       anonymous: true, score: report.score, title: report.title, titleText: titleName(report.title), timingMs: report.timingMs,
-      readPx: report.readPx, baited: report.baited, seed: this.day, level: report.level, t,
+      readPx: report.readPx, baited: report.baited, reads: this.readCount, seed: this.day, level: report.level, t,
     });
     this.cardT = 0;
     this.cardStep = 0;
@@ -293,7 +306,7 @@ export class App {
       const r = this.report;
       const t = this.now();
       e.saved = e.saved ? this.leaderboard.updateInitials(e.saved.id, s) : null;
-      e.rank = this.stats.addSaved(this.day, r.level, r.score, t);
+      e.rank = this.stats.addSaved(this.day, r.level, r.score, t, this.readCount);
       e.closed = true;
       e.error = '';
       this.audio.sfx('submit');
@@ -335,8 +348,12 @@ export class App {
   }
 
   topScores({ tab = this.tab, level = this.level, n = 10 } = {}) {
-    return this.leaderboard.top({ seed: tab === 'day' ? this.day : null, level, n });
+    return this.leaderboard.top({ seed: tab === 'day' ? this.day : null, level, reads: this.readCount, n });
   }
+
+  // Who is next to beat with this many points: the lowest name on today's board that is not beaten yet. null: nobody left.
+  // A tie is not enough: the earlier run stays ahead.
+  rival(points) { return this.ladder.find((e) => e.s >= points) || null; }
 
   // ---------- second screen ----------
   _post(type, data) {
@@ -344,7 +361,11 @@ export class App {
   }
 
   _live() {
-    const live = { seed: this.day, mode: this.mode, level: this.level, wave: this.mode === 'play' && this.session && this.session.phase === 'drill' ? this.session.wave : null, t: this.now() };
+    const drill = this.mode === 'play' && this.session && this.session.phase === 'drill' ? this.session.drill : null;
+    const live = {
+      seed: this.day, mode: this.mode, level: this.level, reads: this.readCount, wave: drill ? drill.wave : null,
+      points: drill ? drill.points : null, finale: !!drill && drill.finale, t: this.now(),
+    };
     try { this.storage.setItem(LIVE_KEY, JSON.stringify(live)); } catch { /* full or blocked: the message below still goes out */ }
     this._post('live', live);
   }

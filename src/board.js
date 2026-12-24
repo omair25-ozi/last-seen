@@ -16,9 +16,17 @@ const BANNER_MS = 9000;
 
 export function liveText(live, now) {
   if (!live || now - live.t > STALE_MS || live.mode === 'attract') return { on: false, text: 'NEXT PLAYER: YOU?' };
-  if (live.mode === 'play' && [1, 2, 3].includes(live.wave)) return { on: true, text: `NOW PLAYING: WAVE ${live.wave}` };
+  if (live.mode === 'play' && [1, 2, 3].includes(live.wave)) return { on: true, text: live.finale ? `${live.reads === 6 ? 'LAST CLOUD' : 'CLOUD 9'}: DOUBLE POINTS` : `NOW PLAYING: WAVE ${live.wave}` };
   if (live.mode === 'card') return { on: false, text: 'CARD REVEAL' };
   return { on: false, text: 'GET READY' };
+}
+
+// The run that is being played right now climbs the list as one more row, so the people in the line can follow it.
+export function withLive(entries, live, now, { day, level = 'normal', reads = 9, n = 10 } = {}) {
+  const on = live && live.mode === 'play' && live.points > 0 && live.level === level && (live.reads || 9) === reads && live.seed === day && now - live.t <= STALE_MS;
+  if (!on) return entries;
+  const at = entries.filter((e) => e.s >= live.points).length;
+  return [...entries.slice(0, at), { id: 'live', i: 'NOW', s: live.points, note: 'PLAYING' }, ...entries.slice(at)].slice(0, n);
 }
 
 // Who has just taken first place? before and after map a level to its leader (or null). Only a change that happens
@@ -37,7 +45,7 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
   $('view').hidden = true;
   const lb = createLeaderboard(storage);
   const stats = createDayStats(storage);
-  const st = { day: null, html: '', live: null, pending: null, leaders: null, banner: null }; // pending: a card whose player is still typing initials
+  const st = { day: null, reads: 9, html: '', live: null, pending: null, leaders: null, banner: null }; // pending: a card whose player is still typing initials
 
   function setHTML(node, html) {         // touch the DOM only when something changed
     if (node.__html !== html) {
@@ -51,7 +59,10 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
     const day = seed || dailySeed(new Date(t));
     if (day !== st.day) st.leaders = null;
     st.day = day;
-    const leaders = Object.fromEntries(['normal', 'pro', 'easy'].map((level) => [level, lb.top({ seed: day, level, n: 1 })[0] || null]));
+    const reads = st.live && st.live.reads === 6 ? 6 : 9;     // the boards of the run length the booth plays now
+    if (reads !== st.reads) st.leaders = null;
+    st.reads = reads;
+    const leaders = Object.fromEntries(['normal', 'pro', 'easy'].map((level) => [level, lb.top({ seed: day, level, reads, n: 1 })[0] || null]));
     const leader = newLeader(st.leaders, leaders);
     if (leader && leader.entry.s > 0 && t - leader.entry.t < FRESH_MS) st.banner = {
       ...leader, awaitingInitials: !!leader.entry.anonymous, awaitingSince: t, until: t + BANNER_MS,
@@ -69,9 +80,9 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
     renderBanner(t);
     const latest = lb.latest(st.day);
     const fresh = latest && t - latest.t < FRESH_MS ? latest.id : null;
-    setHTML($('b-day'), listRows(lb.top({ seed: st.day, n: 10 }), 10, fresh, 'fresh'));
-    setHTML($('b-protop'), miniRows(lb.top({ seed: st.day, level: 'pro', n: 3 })));
-    $('b-title').textContent = seed ? `CHALLENGE: ${seed}` : 'TODAY: NORMAL';
+    setHTML($('b-day'), listRows(withLive(lb.top({ seed: st.day, reads, n: 10 }), st.live, t, { day: st.day, reads }), 10, fresh, 'fresh'));
+    setHTML($('b-protop'), miniRows(lb.top({ seed: st.day, level: 'pro', reads, n: 3 })));
+    $('b-title').textContent = `${seed ? `CHALLENGE: ${seed}` : 'TODAY: NORMAL'}${reads === 6 ? ' · 6 READS' : ''}`;
     if (st.pending && t - st.pending.at > STALE_MS) st.pending = null;
     const card = st.pending || latest;
     const whole = (v) => (Number.isFinite(v) ? Math.round(v) : null);

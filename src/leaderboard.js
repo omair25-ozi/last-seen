@@ -13,7 +13,8 @@ export const SAMPLE_BENCHMARK_LABEL = 'SAMPLE PRO (placeholder)';
 export const MAX_SCORES = 300;
 export const MAX_RANKS = 1000;
 export const MAX_SEEDS = 3;
-const KEEP_DAYS = 4;                    // 4 days x 3 levels x 20, plus 3 x 20 all-time, fits in MAX_SCORES
+const KEEP_DAYS = 4;                    // 4 days x 6 boards x 10, plus 6 x 10 all-time, fits in MAX_SCORES
+const KEEP_ROWS = 10;                   // a board never shows more
 
 // Simple 3-letter filter. Not exhaustive; enough for a public booth.
 export const BLOCKED = new Set([
@@ -37,12 +38,18 @@ export function sortEntries(entries) {
   return entries.slice().sort((a, b) => b.s - a.s || a.t - b.t);
 }
 
-// One board per difficulty level; leave seed out for ALL-TIME.
-export function topN(entries, { seed = null, level = 'normal', n = 10 } = {}) {
-  return sortEntries(entries.filter((e) => levelId(e.l) === level && (!seed || e.seed === seed))).slice(0, n);
+// Reads per run: entries saved before the quick runs existed have no n and count as nine.
+const readsOf = (e) => (e.n === 6 ? 6 : 9);
+// The name of a board: one per difficulty level and per length of a run, so a quick run never meets a full one.
+const boardKey = (level, reads) => `${levelId(level)}${reads === 6 ? 6 : ''}`;
+const BOARD_KEYS = LEVEL_IDS.flatMap((l) => [boardKey(l, 9), boardKey(l, 6)]);
+
+// One of these boards; leave seed out for ALL-TIME.
+export function topN(entries, { seed = null, level = 'normal', reads = 9, n = 10 } = {}) {
+  return sortEntries(entries.filter((e) => levelId(e.l) === level && readsOf(e) === reads && (!seed || e.seed === seed))).slice(0, n);
 }
 
-// Keep the store bounded: every board's top 20 (all-time, and for the latest few days), then the best of
+// Keep the store bounded: every board's top 10 (all-time, and for the latest few days), then the best of
 // the rest up to MAX_SCORES. So a quiet EASY board is never pushed out by a busy NORMAL one.
 export function pruneEntries(entries) {
   const sorted = sortEntries(entries);
@@ -51,14 +58,15 @@ export function pruneEntries(entries) {
   const days = new Set([...lastDay].sort((a, b) => b[1] - a[1]).slice(0, KEEP_DAYS).map(([d]) => d));
   const keep = new Set();
   const counts = new Map();
-  const first20 = (key, e) => {
+  const firstRows = (key, e) => {
     const c = counts.get(key) || 0;
     counts.set(key, c + 1);
-    if (c < 20) keep.add(e);
+    if (c < KEEP_ROWS) keep.add(e);
   };
   for (const e of sorted) {
-    first20(levelId(e.l), e);
-    if (days.has(e.seed)) first20(`${levelId(e.l)}|${e.seed}`, e);
+    const board = boardKey(e.l, readsOf(e));
+    firstRows(board, e);
+    if (days.has(e.seed)) firstRows(`${board}|${e.seed}`, e);
   }
   for (const e of sorted) {
     if (keep.size >= MAX_SCORES) break;
@@ -148,7 +156,7 @@ export function createMemoryStorage() {
 }
 
 // Entry: l level, i initials, s score, r title key, m average ms off the beat (minus = early), d average px off,
-// b times baited, seed = the day, t time. m and d are null for a player without a shot or without a shot on time.
+// b times baited, n reads in the run (left out for nine), seed = the day, t time. m and d are null for a player without a shot or without a shot on time.
 const validEntry = (e) => e && typeof e.i === 'string' && Number.isFinite(e.s) && Number.isFinite(e.t);
 
 export function createLeaderboard(storage, { onStorageError = null } = {}) {
@@ -179,11 +187,11 @@ export function createLeaderboard(storage, { onStorageError = null } = {}) {
     latest(seed) {
       return load().reduce((a, e) => (e.seed === seed && (!a || e.t >= a.t) ? e : a), null);
     },
-    add({ initials, anonymous = false, score, title, titleText = '', timingMs = null, readPx = null, baited = 0, seed, level = 'normal', t = Date.now() }) {
+    add({ initials, anonymous = false, score, title, titleText = '', timingMs = null, readPx = null, baited = 0, reads = 9, seed, level = 'normal', t = Date.now() }) {
       if (!anonymous && !isAllowedInitials(initials)) return null;
       const entry = {
         l: levelId(level), i: anonymous ? '---' : initials, anonymous: !!anonymous, s: Math.max(0, Math.round(score)), r: title,
-        ...(titleText ? { titleText: String(titleText) } : {}), m: timingMs, d: readPx, b: baited,
+        ...(titleText ? { titleText: String(titleText) } : {}), m: timingMs, d: readPx, b: baited, ...(reads === 6 ? { n: 6 } : {}),
         seed: String(seed), t, id: `${t}-${Math.random().toString(36).slice(2, 8)}`,
       };
       persist(pruneEntries([...load(), entry]));
@@ -206,7 +214,7 @@ export function createLeaderboard(storage, { onStorageError = null } = {}) {
   };
 }
 
-// Small per-day totals for the second screen: players, average px off, and every saved score per level,
+// Small per-day totals for the second screen: players, average px off, and every saved score per board,
 // so "you are #N of M" stays right even after the leaderboard itself has been pruned.
 
 // Fills in missing or broken parts.
@@ -216,7 +224,7 @@ function fixDay(d) {
   const saved = out.saved && typeof out.saved === 'object' ? out.saved : {};
   out.ranks = {};
   out.saved = {};
-  for (const l of LEVEL_IDS) {
+  for (const l of BOARD_KEYS) {
     out.ranks[l] = Array.isArray(old[l]) ? old[l] : [];
     out.saved[l] = Math.max(Number(saved[l]) || 0, out.ranks[l].length);
   }
@@ -242,7 +250,7 @@ export function createDayStats(storage, { onStorageError = null } = {}) {
   return {
     get(day) {
       const d = fixDay(load().days[day]);
-      return { players: d.players, saved: LEVEL_IDS.reduce((a, l) => a + d.saved[l], 0), readPx: d.pxN ? Math.round(d.pxSum / d.pxN) : null };
+      return { players: d.players, saved: BOARD_KEYS.reduce((a, l) => a + d.saved[l], 0), readPx: d.pxN ? Math.round(d.pxSum / d.pxN) : null };
     },
     addPlayer(day, readPx, t = Date.now()) {
       change(day, t, (d) => {
@@ -250,15 +258,16 @@ export function createDayStats(storage, { onStorageError = null } = {}) {
         if (Number.isFinite(readPx)) { d.pxSum += readPx; d.pxN++; }
       });
     },
-    // Records a saved result and returns { position, total } on today's board for that level.
-    addSaved(day, level, score, t = Date.now()) {
+    // Records a saved result and returns { position, total } on today's board for that level and run length.
+    addSaved(day, level, score, t = Date.now(), reads = 9) {
       return change(day, t, (d) => {
-        const ranks = d.ranks[level];
+        const key = boardKey(level, reads);
+        const ranks = d.ranks[key];
         const position = ranks.filter((k) => k >= score).length + 1; // equal results: the earlier one stays ahead
         ranks.push(score);
         if (ranks.length > MAX_RANKS) ranks.splice(0, ranks.length - MAX_RANKS);
-        d.saved[level]++;
-        return { position, total: d.saved[level] };
+        d.saved[key]++;
+        return { position, total: d.saved[key] };
       });
     },
   };

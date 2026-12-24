@@ -7,7 +7,7 @@ import { BOTS, botAt, playSession, proBotRun } from '../src/bots.js';
 import { mean, DT } from './helpers.js';
 
 const reports = (skill, n, level = 'normal') => Array.from({ length: n }, (_, i) => playSession(new Session({ seed: `bots-${i}`, level }), skill, `bots-${i}`).report);
-const TARGET = { random: [0, 9.99], realFirstTimer: [35, 50], good: [60, 75], pro: [85, 95] }; // NORMAL, % of the best possible score
+const TARGET = { random: [0, 9.99], realFirstTimer: [28, 45], good: [55, 75], pro: [85, 95] }; // NORMAL, % of the best possible score; a MISS pays nothing since v3.5
 
 test('bots separate: mean score over 200 seeded runs each, on every level', (t) => {
   const failed = [];

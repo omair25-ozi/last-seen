@@ -24,6 +24,7 @@ Only what the repository and the screenshots show is listed here.
 | v3.1.1 design fixes (task file 08) | Claude Code in a terminal outside WebStorm, in the worktree `last-seen-t08` |
 | v3.3 merge of v3.1.1 and v3.2 (task file 10) | Claude Code in a terminal outside WebStorm, started from the Claude desktop app |
 | v3.4.1 check by eye: second-screen banner, build size | Claude Code in the Claude desktop app |
+| v3.5 CLOUD 9, live second screen, names to beat, separate boards | Claude Code in the Claude desktop app |
 
 Task file 02 was put on hold and replaced by 03, so no code came from it (see `DECISIONS.md`).
 

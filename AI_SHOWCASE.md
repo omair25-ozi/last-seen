@@ -60,7 +60,8 @@ limit once in each job and got 75 more steps. No new version of the game reaches
 worktree, so they never edited the same files at the same time. The two branches were then merged as v3.3.
 
 **4. A fingerprint protects the game.** Seeded bots play 2,400 runs and the results become one hash. It was the same
-before and after both of Junie's jobs and after the merge. So a big change to the booth side did not change the scoring.
+before and after both of Junie's jobs and after the merge. So a big change to the booth side did not change the scoring. In v3.5 the scoring was changed on purpose (a MISS pays
+nothing, the last cloud pays double), and the same bots showed what that does to a beginner and to a pro.
 
 **5. Review becomes the next task.** After the merge, every button in Junie's panel was tried in a real browser. All of
 them worked, but three details were not good enough: a button label that stayed too long, number boxes without
@@ -79,7 +80,7 @@ it". That one line changed the design. [DECISIONS.md](DECISIONS.md) keeps these 
 | **WebStorm** | Home of the project: run configurations for tests, build and server, the Git log, the code inspections, and the terminal where v2 and v2.1 were built with Claude Code |
 | **JetBrains Air** | The session tabs where both Junie tasks were sent, followed and approved, and where the changed files were listed |
 | **Junie** | v3.2: operator panel, 6-read runs, crash-safe scores, 12 tests. v3.4: keyboard play, colour-blind marks, inspections, 5 tests |
-| **Claude Code** | Most of the other code. v2 and v2.1 in WebStorm's terminal; v1, v2.2, v3, v3.1, v3.1.1, v3.3 and v3.4.1 outside WebStorm |
+| **Claude Code** | Most of the other code. v2 and v2.1 in WebStorm's terminal; v1, v2.2, v3, v3.1, v3.1.1, v3.3, v3.4.1 and v3.5 outside WebStorm |
 
 The full list, including what was not made with JetBrains tools, is in [docs/JETBRAINS.md](docs/JETBRAINS.md).
 

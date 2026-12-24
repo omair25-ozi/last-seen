@@ -232,8 +232,18 @@ export function createAudio({ context = null } = {}) {
       tone(110, { type: 'sawtooth', dur: 0.3, gain: 0.16, delay: 0.1, slide: 50, wet: 0.4 });
     },
     turn() { run([659, 988], 0.09, { type: 'square', dur: 0.12, gain: 0.07 }); },
-    // step 0, 1, 2 rise in pitch; now is the strong one.
-    beep({ step: n = 0, now = false } = {}) {
+    // The last cloud: everything rises, then the floor drops.
+    finale() {
+      noise({ dur: 0.75, gain: 0.3, attack: 0.5, freq: 260, slide: 5200, q: 0.7, wet: 0.3 });
+      tone(55, { type: 'sawtooth', dur: 0.75, gain: 0.16, attack: 0.4, slide: 165, wet: 0.3 });
+      tone(70, { dur: 0.8, gain: 0.7, slide: 30, delay: 0.72 });
+      run([523, 659, 784, 1047, 1319], 0.07, { type: 'sawtooth', dur: 0.5, gain: 0.06, delay: 0.72, wet: 0.6 });
+    },
+    // One more name on the board is behind you.
+    pass() { run([880, 1175, 1760], 0.07, { type: 'square', dur: 0.12, gain: 0.05, delay: 0.62, wet: 0.4 }); },
+    // step 0, 1, 2 rise in pitch; now is the strong one. heart: a heartbeat under the count of the last cloud.
+    beep({ step: n = 0, now = false, heart = false } = {}) {
+      if (heart) for (const [t, g] of [[0, 0.75], [0.2, 0.45]]) tone(74, { dur: 0.16, gain: g, attack: 0.004, slide: 38, delay: t });
       if (now) {
         tone(1047, { type: 'square', dur: 0.34, gain: 0.13, wet: 0.35 });
         tone(1568, { type: 'triangle', dur: 0.34, gain: 0.16, wet: 0.35 });

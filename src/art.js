@@ -75,6 +75,10 @@ export function makeSprites(makeCanvas) {
     puffs: [puff(1, '#B9CBE6', '#7F98BF', '#3D5379'), puff(2, '#A9BEDD', '#708BB4', '#34496E'), puff(3, '#C8D8EE', '#8AA2C8', '#475E86')],
     base: puff(4, '#6F8AB3', '#4C658F', '#283B5D'),
     crest: puff(5, '#F1F7FF', '#BDD0EC', '#8AA2C8'),
+    // CLOUD 9, the last cloud of a run: the same shapes in a strong sky blue
+    puffs9: [puff(1, '#8FE6FF', '#14A9EA', '#075C9E'), puff(2, '#74DBFF', '#0B97DA', '#064F8C'), puff(3, '#A9EEFF', '#2AB6F0', '#0A6AAE')],
+    base9: puff(4, '#1C9BDD', '#0A6FB4', '#053F75'),
+    crest9: puff(5, '#FFFFFF', '#B4F0FF', '#4CC6F5'),
     core: radial([[0, 'rgba(9,18,46,0.9)'], [0.45, 'rgba(12,24,56,0.6)'], [1, 'rgba(14,28,62,0)']]), // the thick middle of a cloud lets no light through
     rim: radial([[0, 'rgba(226,240,255,0)'], [0.66, 'rgba(226,240,255,0)'], [0.96, 'rgba(226,240,255,0.8)'], [1, 'rgba(226,240,255,0.8)']]),
     ...floorSprites(makeCanvas),
