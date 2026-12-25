@@ -9,8 +9,9 @@ You need: a Windows laptop with Chrome (or Edge), a mouse, and a second monitor 
    you want it and press F11.
 4. **Check:** the title screen moves by itself and you hear music. **M** turns the music on or off. If a window is not
    full screen, click it and press F11.
-5. **Between players: nothing to do.** The card goes back to the title after 20 seconds. If someone walks away in the
-   middle of a run, the game resets after 18 seconds and saves nothing.
+5. **Between players: usually nothing to do.** The card goes back to the title after 20 seconds, or after 30 while it shows a QR
+   code. If someone walks away in the middle of a run, the game resets after 18 seconds and saves nothing. Is the next fan
+   already there? Press **Esc** for a fresh start (or staff panel, step 7: **STOP RUN**).
    A saved run shows a QR code, on the card and on the second screen: fans scan it with their own phone and own connection to
    play the same clouds at home. To switch it off: staff panel (step 7), **QR CODE: ON**.
 6. **New day:** the TODAY board starts empty at midnight by itself. All-time scores stay.

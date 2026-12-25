@@ -1,6 +1,6 @@
 // DOM overlays on the 1920 x 1080 stage: attract text, result card, initials, leaderboard.
 // Every listener is attached once at boot (event delegation), so playing many games adds nothing.
-import { RESULTS_IDLE, REPLAY_START, REPLAY_TIME, CARD_SCORE } from './config.js';
+import { REPLAY_START, REPLAY_TIME, CARD_SCORE } from './config.js';
 import { BAND_COLOR } from './art.js';
 import { titleName, skinName } from './skin.js';
 import { num, timingText, readText } from './results.js';
@@ -42,7 +42,7 @@ export function aroundMe(entries, id, n) {
 // Under the leaderboard: how little was missing. That is what makes people press PLAY AGAIN.
 export function chaseText(entries, score) {
   const ahead = entries.filter((e) => !e.anonymous && e.s >= score);
-  if (!ahead.length) return 'NOBODY IS AHEAD OF YOU TODAY';
+  if (!ahead.length) return 'YOU LEAD TODAY';
   const next = ahead.reduce((a, e) => (e.s < a.s ? e : a));
   return `${num(next.s - score + 1)} MORE BEATS ${next.i}`;
 }
@@ -66,12 +66,20 @@ export function miniRows(entries, n = 3) {
   }).join('');
 }
 
+// A long word (WWW is three times as wide as ILI) gets smaller instead of being cut.
+function fitText(node) {
+  node.style.fontSize = '';
+  const room = node.clientWidth, wide = node.scrollWidth;
+  if (wide > room && room) node.style.fontSize = `${Math.floor((parseFloat(getComputedStyle(node).fontSize) * room) / wide)}px`;
+}
+
 export function createUI({ doc, win, app, audio, storage, reduced = false, onBoard = () => {}, setSkin = () => {}, getSkin = skinName, homeUrl = '', phone = false }) {
   const $ = (id) => doc.getElementById(id);
   const el = {
     attract: $('attract'), ticker: $('ticker'), card: $('card'), report: $('report'),
     chase: $('chase'), entry: $('entry'), slots: $('slots'), err: $('entry-err'), keys: $('keys'),
     cta: $('cta'), duelbox: $('duelbox'), takehome: $('takehome'), tagline: $('tagline'), protop: $('protop'), rankTitle: $('rank-title'), ranks: $('ranks'), rankList: $('rank-list'), idle: $('idle'),
+    upDuel: $('up-duel'), upRule: $('up-rule'), upPlay: $('up-play'), upLevels: $('up-levels'), again: $('again'), next: $('next'),
   };
   for (const ch of LETTERS) {
     const b = doc.createElement('button');
@@ -107,13 +115,26 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
     }
   }
 
-  // Somebody opened a link they were sent: whose score, and that the clouds are the same.
+  // Somebody opened a link they were sent: whose score, and that the clouds are the same. The upright phone screen says it too.
   function renderDuelTitle() {
     const d = app.duelOpen ? app.duel : null;
+    const box = d ? `<span>${esc(d.i)} SCORED <em class="badge ${d.level}">${LEVELS[d.level].name}</em></span><b>${num(d.s)}</b><p>YOU GET THE SAME ${d.reads} CLOUDS</p>` : '';
     el.attract.classList.toggle('duel', !!d);
     el.cta.innerHTML = `${phone ? 'TAP' : 'CLICK'} TO<br>${d ? `BEAT ${esc(d.i)}` : 'PLAY'}`;
-    el.duelbox.hidden = !d;
-    el.duelbox.innerHTML = d ? `<span>${esc(d.i)} SCORED <em class="badge ${d.level}">${LEVELS[d.level].name}</em></span><b>${num(d.s)}</b><p>YOU GET THE SAME ${d.reads} CLOUDS</p>` : '';
+    fitText(el.cta);
+    el.duelbox.hidden = el.upDuel.hidden = !d;
+    el.upRule.hidden = el.upLevels.hidden = !!d;
+    el.duelbox.innerHTML = el.upDuel.innerHTML = box;
+    el.upPlay.textContent = d ? `BEAT ${d.i}` : 'PLAY';
+  }
+
+  // On a phone there is no staff panel: sound is a button on the title.
+  function renderSound() {
+    for (const b of doc.querySelectorAll('[data-action="sound"]')) b.textContent = `SOUND: ${app.operatorSettings.get().soundOn ? 'ON' : 'OFF'}`;
+  }
+  function toggleSound() {
+    audio.setSoundMuted(!app.operatorSettings.update({ soundOn: !app.operatorSettings.get().soundOn }).soundOn);
+    renderSound();
   }
 
   function onCard({ report: r }) {
@@ -121,7 +142,7 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
     const tile = (cls, name, text) => `<div class="${cls}"><span>${name}</span><b>${text}</b></div>`;
     const pro = r.benchmark;
     el.report.innerHTML = `
-      <div class="c-top"><b>LAST SEEN</b><span>${esc(r.event)} &nbsp; ${dateText(r.date)}</span><em class="badge ${r.level}">${LEVELS[r.level].name}</em></div>
+      <div class="c-top"><b>LAST SEEN</b><span>${r.duel ? `DUEL WITH ${esc(r.duel.i)}` : esc(r.event)} &nbsp; ${dateText(r.date)}</span><em class="badge ${r.level}">${LEVELS[r.level].name}</em></div>
       <div class="c-pic"></div>
       <div class="c-title">&nbsp;</div>
       <div class="c-row">
@@ -160,26 +181,26 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
       live.ini.textContent = e.closed && !e.letters ? '' : iniText(e.letters);
       live.hint.classList.toggle('off', e.closed || !!e.letters);
       live.ini.classList.toggle('blank', !e.letters);
-      live.rank.textContent = e.rank ? `TODAY YOU ARE #${e.rank.position} OF ${e.rank.total}` : '';
+      live.rank.textContent = e.rank && !live.duel ? `TODAY YOU ARE #${e.rank.position} OF ${e.rank.total}` : '';
     }
     if (e.closed) renderTabs();
   }
 
   // The run as a link: a QR code at a booth, a button to send it on a phone. Not for a run without a name.
   function renderTakeHome() {
-    const next = app.operatorSettings.get().takeHome ? duelLink(app.entry.saved, homeUrl) : '';
+    const next = app.takeHome ? duelLink(app.entry.saved, homeUrl) : '';
     if (next !== link) {
       link = next;
       el.takehome.classList.toggle('send', phone);
       el.takehome.innerHTML = !next ? '' : phone
         ? '<span><b>SEND IT TO A FRIEND</b><i>SAME CLOUDS. CAN THEY BEAT YOU?</i></span>'
-        : `${qrSVG(next, 'QR code: play the same clouds on a phone')}<span><b>TAKE IT<br>HOME</b><i>SCAN IT AND PLAY<br>THESE ${app.readCount} CLOUDS ON<br>YOUR PHONE</i></span>`;
+        : `${qrSVG(next, 'QR code: play the same clouds on a phone')}<span><b>TAKE IT<br>HOME</b><i>SCAN IT: SAME<br>${app.readCount} CLOUDS ON<br>YOUR PHONE</i></span>`;
     }
     el.takehome.hidden = !next;
   }
 
   async function sendLink() {
-    if (!link) return;
+    if (!link || !app.againReady) return; // the second click of a double click on SAVE lands here
     const text = `I scored ${num(app.entry.saved.s)} in LAST SEEN. Same clouds, your turn: can you beat me?`;
     const { navigator: nav } = win;
     try {
@@ -192,21 +213,25 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
   function renderTabs() {
     const duel = app.report ? app.report.duel : null;
     renderTakeHome();
+    el.again.textContent = app.canRematch ? 'REMATCH' : 'PLAY AGAIN';
+    el.next.innerHTML = app.home ? 'NEW<br>GAME' : 'NEXT<br>PLAYER';
     el.ranks.classList.toggle('duel', !!duel);
     if (duel) {                          // two names, one winner
       const mine = { ...app.entry.saved, id: 'me' };
-      const theirs = { id: 'duel', i: duel.i, s: duel.s, note: 'SENT YOU THIS' };
+      const theirs = { id: 'duel', i: duel.i, s: duel.s, note: 'SENT IT' };
       el.rankTitle.textContent = `SAME ${app.readCount} CLOUDS`;
       el.rankList.innerHTML = listRows(duel.by > 0 ? [mine, theirs] : [theirs, mine], 2, 'me', 'me');
       el.chase.textContent = duel.by > 0 ? `${duel.i} WANTS TO SEE THIS` : `${num(1 - duel.by)} MORE BEATS ${duel.i}`;
+      fitText(el.chase);
       return;
     }
     el.rankTitle.textContent = `${LEVELS[app.level].name} BOARD`;
     for (const b of el.ranks.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === app.tab);
     const id = app.entry.saved?.id;
-    const rows = link && !phone ? 6 : link ? 8 : 10;
+    const rows = link && !phone ? 5 : link ? 8 : 10;
     el.rankList.innerHTML = listRows(aroundMe(app.topScores({ also: id, n: 300 }), id, rows), rows, id, 'me');
     el.chase.textContent = app.report ? chaseText(app.topScores({ tab: 'day', n: 300 }).filter((e) => e.id !== app.entry.saved?.id), app.report.score) : '';
+    fitText(el.chase);
   }
 
   const offs = [
@@ -229,7 +254,14 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
     try {
       await doc.documentElement.requestFullscreen();
       await win.screen.orientation.lock('landscape');
-    } catch { /* an iPhone: people turn it by hand */ }
+    } catch { /* an iPhone: the stage is turned instead (fit.js) */ }
+  }
+
+  // The button on an upright phone: wide if the browser can do it, and the run starts in any case.
+  async function begin(level) {
+    doc.body.classList.add('go');
+    await Promise.race([goWide(), new Promise((done) => { win.setTimeout(done, 900); })]);
+    app.startGame({ level });
   }
 
   function openBoard() {
@@ -237,6 +269,7 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
     const url = new URL(win.location.href);
     for (const k of ['rec', 'autobot']) url.searchParams.delete(k);
     url.searchParams.set('screen', 'board');
+    url.hash = '';
     boardWin = win.open(url.toString(), 'last-seen-board', 'popup,width=1280,height=720');
     if (boardWin) onBoard(boardWin);
     return boardWin;
@@ -267,11 +300,14 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
       case 'fullscreen': toggleFullscreen(); break;
       case 'board': openBoard(); break;
       case 'send': sendLink(); break;
-      case 'wide': goWide(); break;
+      case 'begin': begin(b.dataset.level); break;
+      case 'sound': toggleSound(); break;
       default: break;
     }
   }
   doc.addEventListener('click', onClick);
+
+  renderSound();
 
   const cardTitle = () => (live.duel ? live.duel.title : titleName(live.title));
 
@@ -305,7 +341,8 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
       el.entry.style.visibility = '';
       live.hint.classList.add('on');     // typing works from now on
     }
-    const text = !app.home && app.idleT > 8 ? `NEXT PLAYER IN ${Math.max(0, Math.ceil(RESULTS_IDLE - app.idleT))}` : '';
+    const left = app.idleLimit - app.idleT;
+    const text = !app.home && left < 12 ? `NEXT PLAYER IN ${Math.max(0, Math.ceil(left))}` : '';
     if (text !== idleText) {
       idleText = text;
       el.idle.textContent = text;

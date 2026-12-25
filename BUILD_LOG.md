@@ -1,5 +1,30 @@
 # Build log
 
+## v3.6 after a cold review: 25 Dec 2026, evening
+
+Made with Claude Code in the Claude desktop app, outside WebStorm, on the same branch. A second Claude agent that had not built v3.6 got it with
+the order to break it (about 30 runs in real Chrome). It gave the take-home part 6.5 to 7.5 out of 10. What it found, and what was done:
+
+| Found in v3.6 | Now |
+|---|---|
+| An upright phone that cannot go full screen (an iPhone, a locked rotation) never got past TURN YOUR PHONE | An own upright start screen with the score to beat; the game turns its picture itself (`src/fit.js`) |
+| With `?seed=finals` the QR code gave the tournament clouds to everybody in the queue | No code while a seed is fixed, on both screens |
+| The loser read "2,978 MORE BEATS OMR", but the button started other clouds | REMATCH on the same clouds. The card says "Try 2" |
+| A phone never got back to EASY and PRO, and had no sound button | NEW GAME leads to the title; SOUND on the title |
+| The next visitor could take over the run of somebody who had left | Esc, and STOP RUN in the staff panel |
+| The second click of a double click on SAVE copied the link | The code sleeps for 0.6 s, like PLAY AGAIN |
+| The NEW #1 banner covered the code on the second screen for 9 s | It covers only the list. The code is a third bigger (306 px instead of 225; on the card 288) |
+| After SAVE the second screen showed "---" for up to 1.4 s | The row travels with the message; the stored one takes over when it arrives |
+| WWW did not fit in three places | Long words get smaller |
+| "A new sequence for each player" was not true for the first run of a day: it was the same on every machine | Three random letters in every seed |
+| Initials and score went to the web server as part of the address | They stand behind the `#`, which stays in the browser |
+| On a phone the letters covered the result after 0.6 s | They wait 2.4 s longer, or for a tap |
+
+Checks: `node --test`: 138 tests passed, 6 of them new. Whole duels with simulated taps on an upright phone without full screen (390 x 844 and
+375 x 600: start screen, a tap on the enemy is a hit, letters, share, rematch, new game) and on a wide one (667 x 375 and 915 x 412). The codes
+on the card and on the second screen were read with OpenCV from screenshots at 1920 px and at 60 percent of that size.
+Not checked: a real phone, a real camera, sound on a phone. The game is not online in this version.
+
 ## v3.6 TAKE IT HOME: 25 Dec 2026
 
 Made with Claude Code in the Claude desktop app, outside WebStorm, on the branch `v3.6-take-home`. Claude chose and built it while Omair was

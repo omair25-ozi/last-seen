@@ -262,7 +262,7 @@ test('moving the mouse over the title gets the sound ready; the click starts it'
   const app = { mode: 'attract', moved: () => calls.push('moved'), pointer: () => calls.push('pointer') };
   const audio = { warm: () => calls.push('warm'), ensure: () => calls.push('ensure') };
   const renderer = { toStage: (x, y) => ({ x, y }) };
-  const detach = attachInput({ win: target, doc: target, canvas: { getBoundingClientRect: () => ({ left: 0, top: 0 }) }, renderer, app, audio, ui: {} });
+  const detach = attachInput({ win: target, doc: target, renderer, app, audio, ui: {} });
   on.pointermove({ clientX: 1, clientY: 1 });
   on.pointerdown({ button: 0, pointerType: 'touch', clientX: 1, clientY: 1, target: {} });
   app.mode = 'play';
@@ -280,14 +280,16 @@ test('Space and Enter shoot only at an aimed point and leave focused controls an
   };
   const entry = { closed: true };
   let submitted = 0;
+  const left = [];
   const app = {
     mode: 'play', paused: false, entry,
+    toAttract: () => left.push('run'), skipInitials: () => left.push('letters'), nextPlayer: () => left.push('card'),
     moved() {}, pointer: (x, y) => shots.push([x, y]),
     submitInitials() { submitted++; }, typeLetter() {}, backspace() {},
   };
   const renderer = { pointer: null, toStage: (x, y) => ({ x, y }) };
   const detach = attachInput({
-    win: target, doc: target, canvas: { getBoundingClientRect: () => ({ left: 4, top: 6 }) },
+    win: target, doc: target, at: (x, y) => [x - 4, y - 6],
     renderer, app, audio: { ensure() {}, warm() {}, musicMuted: false, setMusicMuted() {} }, ui: {},
   });
   const key = (keyName, code, targetElement = { closest: () => null }, repeat = false) => {
@@ -312,6 +314,12 @@ test('Space and Enter shoot only at an aimed point and leave focused controls an
   assert.equal(key('Enter', 'Enter'), true);
   assert.equal(submitted, 1, 'Enter saves initials instead of shooting');
   assert.equal(shots.length, 2);
+  key('Escape', 'Escape');
+  entry.closed = true;
+  key('Escape', 'Escape');
+  app.mode = 'play';
+  key('Escape', 'Escape');
+  assert.deepEqual(left, ['letters', 'card', 'run'], 'Esc goes one step back');
   detach();
 });
 

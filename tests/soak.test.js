@@ -55,7 +55,7 @@ test(`soak: ${SESSIONS} sessions back to back, no leaks, no exceptions`, (t) => 
       if (i % 5 === 4) app.skipInitials();
       else { for (const c of 'BOT') app.typeLetter(c); assert.ok(app.submitInitials()); saved++; }
       draw();
-      tickFor(app, 20.2, 0.05);
+      tickFor(app, app.idleLimit + 0.2, 0.05);
       assert.equal(app.mode, 'attract');
       assert.equal(s.events.count(), 0, 'finished session released');
       assert.equal(app.events.count(), listeners);

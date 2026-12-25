@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { encodeQR, qrSVG } from '../src/qr.js';
 import { duelCode, duelLink, duelWords, homeBase, parseDuel, topScore } from '../src/duel.js';
-import { PLAY_URL, RESULTS_IDLE } from '../src/config.js';
+import { PLAY_URL, RESULTS_IDLE, TAKEHOME_IDLE, CARD_DONE, PHONE_ENTRY, W, H } from '../src/config.js';
+import { fitStage } from '../src/fit.js';
 import { BOTS } from '../src/bots.js';
 import { aroundMe } from '../src/ui.js';
 import { makeApp, playThrough, tickFor } from './helpers.js';
@@ -43,10 +44,13 @@ test('both format numbers of a QR code are the same and valid for level M', () =
 test('a run survives the trip through the link', () => {
   for (const run of [RUN, { ...RUN, level: 'easy' }, { ...RUN, level: 'pro', reads: 6, s: 7000 }, { ...RUN, seed: 'my_challenge-1' }]) {
     assert.deepEqual(parseDuel(`?vs=${duelCode(run)}`), run);
-    assert.deepEqual(parseDuel(new URL(`${PLAY_URL}?vs=${duelCode(run)}`).search), run);
+    assert.deepEqual(parseDuel(new URL(`${PLAY_URL}#vs=${duelCode(run)}`).hash), run);
   }
   const link = duelLink({ i: 'OMR', s: 8240, l: 'normal', k: RUN.seed }, PLAY_URL);
-  assert.equal(link, `${PLAY_URL}?vs=OMR.8240.n9.2026-12-25~12.15`);
+  assert.equal(link, `${PLAY_URL}#vs=OMR.8240.n9.2026-12-25~12.15`);
+  assert.equal(new URL(link).search, '', 'name and score stay behind the #: a server never gets them');
+  const long = duelLink({ i: 'OMR', s: 13260, l: 'pro', k: '2026-12-25#120.145abc' }, PLAY_URL);
+  assert.ok(encodeQR(long).length <= 37, 'also after a long day');
   assert.ok(encodeQR(link).length <= 37, 'big squares: easy to scan from a metre away');
 });
 
@@ -78,7 +82,7 @@ test('a duel: the same clouds and level, one name to beat, the result on the car
   for (const c of 'OMR') booth.typeLetter(c);
   assert.ok(booth.submitInitials());
   const link = duelLink(booth.entry.saved, PLAY_URL);
-  const duel = parseDuel(new URL(link).search);
+  const duel = parseDuel(new URL(link).hash);
   assert.equal(duel.s, booth.report.score);
 
   const { app: phone } = makeApp({ duel, now: () => Date.UTC(2027, 1, 3, 9) });
@@ -94,11 +98,77 @@ test('a duel: the same clouds and level, one name to beat, the result on the car
   assert.equal(phone.mode, 'card', 'at home the card waits');
   for (const c of 'ANA') phone.typeLetter(c);
   phone.submitInitials();
-  assert.equal(parseDuel(new URL(duelLink(phone.entry.saved, PLAY_URL)).search).seed, duel.seed, 'the friend can send the same clouds on');
+  assert.equal(parseDuel(new URL(duelLink(phone.entry.saved, PLAY_URL)).hash).seed, duel.seed, 'the friend can send the same clouds on');
   tickFor(phone, 1);
   phone.playAgain();
   assert.ok(!phone.duelOpen && phone.duelRun === null);
   assert.notEqual(phone.session.seed, duel.seed);
+});
+
+test('a lost duel: PLAY AGAIN is a rematch on the same clouds, and the card counts the tries', () => {
+  const duel = { ...RUN, s: topScore('normal', 9) };
+  const { app } = makeApp({ duel });
+  app.startGame();
+  playThrough(app, BOTS.realFirstTimer, 'a');
+  assert.ok(app.canRematch);
+  assert.equal(duelWords(app.report.duel, 9).reason.startsWith('By '), true);
+  tickFor(app, CARD_DONE + 0.1);
+  app.skipInitials();
+  tickFor(app, 1);
+  assert.equal(app.playAgain(), true);
+  assert.equal(app.session.seed, duel.seed);
+  assert.equal(app.duelRun, duel);
+  playThrough(app, BOTS.good, 'b');
+  assert.match(duelWords(app.report.duel, 9).reason, /^Try 2: by [\d,]+ points, on the same 9 clouds$/);
+  tickFor(app, CARD_DONE + 0.1);
+  app.skipInitials();
+  tickFor(app, 1);
+  assert.equal(app.nextPlayer(), true);  // NEW GAME: the title with the levels
+  assert.ok(!app.duelOpen && !app.canRematch);
+  app.startGame({ level: 'easy' });
+  assert.deepEqual([app.level, app.duelRun], ['easy', null]);
+  assert.notEqual(app.session.seed, duel.seed);
+});
+
+test('a fixed challenge gives no code away: whoever waits in the queue must not practise its clouds', () => {
+  const run = (opts) => {
+    const { app } = makeApp(opts);
+    app.startGame();
+    playThrough(app, BOTS.good, 'a');
+    tickFor(app, CARD_DONE + 0.1);
+    for (const c of 'OMR') app.typeLetter(c);
+    app.submitInitials();
+    return app;
+  };
+  assert.deepEqual([run({ seed: 'finals' }).takeHome, run({ seed: 'finals' }).idleLimit], [false, RESULTS_IDLE]);
+  const booth = run({ salt: 'k3f' });
+  assert.deepEqual([booth.takeHome, booth.idleLimit], [true, TAKEHOME_IDLE]);
+  assert.match(booth.report.seed, /^\d{4}-\d\d-\d\d#0\.1k3f$/, 'the first run of the day is not the same on every machine');
+  booth.operatorSettings.update({ takeHome: false });
+  assert.equal(booth.takeHome, false);
+});
+
+test('on a phone the letters wait until the result was seen, or until a tap', () => {
+  const card = () => { const { app } = makeApp({ home: true, entryDelay: PHONE_ENTRY }); app.startGame(); playThrough(app, BOTS.good, 'a'); tickFor(app, CARD_DONE + 0.1); return app; };
+  const slow = card();
+  assert.equal(slow.cardReady, false);
+  tickFor(slow, PHONE_ENTRY);
+  assert.equal(slow.cardReady, true);
+  const quick = card();
+  quick.pointer(900, 500);
+  assert.equal(quick.cardReady, true);
+});
+
+test('an upright phone gets the stage turned by a quarter, and a tap still lands where the finger is', () => {
+  for (const [w, h, turned] of [[844, 390, false], [390, 844, true], [375, 667, true], [1920, 1080, false]]) {
+    const f = fitStage(w, h, turned);
+    assert.deepEqual([f.w, f.h], turned ? [h, w] : [w, h]);
+    const k = Math.min(f.w / W, f.h / H);
+    assert.ok(f.stage.endsWith(`scale(${k})`));
+    // the middle of the stage is the middle of the screen; the top left corner of the stage is the top right corner of the screen
+    assert.deepEqual(f.at(w / 2, h / 2), [f.w / 2, f.h / 2]);
+    assert.deepEqual(f.at(turned ? w : 0, 0), [0, 0]);
+  }
 });
 
 test('walking away from a duel keeps it open', () => {

@@ -18,6 +18,7 @@ export const WIPE_TIME = 0.3;     // wipe into and out of the run, half on each 
 
 // Booth behaviour (seconds)
 export const RESULTS_IDLE = 20;   // no input on the card -> attract
+export const TAKEHOME_IDLE = 30;  // ... while the card shows a QR code: time to take out a phone
 export const ABANDON_IDLE = 18;   // no click and no mouse movement during the run -> attract, nothing saved. Longer than two shots can be apart
 
 // Result card (seconds from the card appearing)
@@ -25,6 +26,7 @@ export const REPLAY_START = 0.5;  // the truth replay starts ...
 export const REPLAY_TIME = 3;     // ... and shows all reads in this time
 export const CARD_SCORE = 3.7;    // title and numbers land
 export const CARD_DONE = 4.3;     // initials entry opens
+export const PHONE_ENTRY = 2.4;   // ... this much later on a phone, where the big letters cover the card. A tap opens them at once
 
 export const PLAY_URL = 'https://omair25-ozi.github.io/last-seen/'; // where the QR code leads when the game runs from a local file; never opened by the game itself
 export const DEFAULT_EVENT = 'FAN BOOTH'; // printed on the card; ?event=NAME changes it

@@ -19,7 +19,7 @@ html, body {
   font-family: var(--font), sans-serif; font-weight: 700;
   user-select: none; -webkit-user-select: none;
 }
-#view { position: fixed; inset: 0; display: block; cursor: none; touch-action: none; }
+#view { position: fixed; left: 0; top: 0; display: block; cursor: none; touch-action: none; transform-origin: 0 0; }
 body[data-mode="attract"] #view { cursor: pointer; } /* so EASY and PRO are easy to find */
 #stage { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; pointer-events: none; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; pointer-events: auto; }
@@ -220,16 +220,16 @@ body[data-mode="board"] {
 .b-stats span { font-size: 24px; letter-spacing: 0.02em; color: var(--ice); }
 
 .b-banner {
-  position: absolute; left: -20px; right: -20px; top: 380px; height: 300px; display: flex; align-items: center; justify-content: center; gap: 56px;
+  position: absolute; left: -20px; width: 1218px; top: 420px; height: 270px; display: flex; align-items: center; justify-content: center; gap: 30px; /* over the list only: the code beside it stays free */
   color: #1B0A00; background: linear-gradient(100deg, #FF7A1A, #FFB057); box-shadow: 0 0 120px rgba(255, 122, 26, 0.8); transform: skewY(-2deg);
   animation: bannerIn 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.15);
 }
-@keyframes bannerIn { from { transform: translateX(-1900px) skewY(-2deg); } }
-.b-banner b, .b-banner i { font-size: 170px; line-height: 1; font-style: italic; white-space: nowrap; }
-.b-banner span { font-size: 210px; line-height: 1; color: #fff; text-shadow: 0 8px 0 #A8430A; }
-.b-banner .ask { font-size: 94px; white-space: nowrap; text-shadow: 0 5px 0 #A8430A; } /* one line, inside the band */
-.b-banner i { font-size: 140px; }
-.b-banner .badge { font-size: 54px; background: #1B0A00; color: #fff; }
+@keyframes bannerIn { from { transform: translateX(-1300px) skewY(-2deg); } }
+.b-banner b, .b-banner i { font-size: 92px; line-height: 1; font-style: italic; white-space: nowrap; }
+.b-banner span { font-size: 138px; line-height: 1; color: #fff; text-shadow: 0 8px 0 #A8430A; }
+.b-banner .ask { max-width: 560px; font-size: 84px; text-shadow: 0 5px 0 #A8430A; }
+.b-banner i { font-size: 86px; }
+.b-banner .badge { font-size: 36px; background: #1B0A00; color: #fff; }
 
 /* ---------- booth tools: never part of a recording ---------- */
 .rec-dot { position: fixed; left: 14px; top: 14px; width: 18px; height: 18px; border-radius: 50%; background: #FF2A3C; box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.55); pointer-events: none; }
@@ -269,16 +269,16 @@ body[data-mode="board"] {
 }
 
 /* ---------- take it home: the QR code, the duel, the phone ---------- */
-.takehome { display: flex; align-items: center; gap: 22px; width: 100%; height: 232px; margin-top: 6px; text-align: left; }
+.takehome { display: flex; align-items: center; gap: 20px; width: 100%; height: 290px; margin-top: 6px; text-align: left; }
 .takehome[hidden] { display: none; }
-.takehome .qr { flex: none; width: 225px; height: 225px; }
-.takehome b { display: block; font-size: 58px; line-height: 0.95; font-style: italic; color: var(--amber); }
+.takehome .qr { flex: none; width: 288px; height: 288px; }
+.takehome b { display: block; font-size: 50px; line-height: 0.95; font-style: italic; color: var(--amber); }
 .takehome i { display: block; margin-top: 10px; font-size: 25px; line-height: 1.12; white-space: nowrap; font-style: normal; color: var(--ice); }
 .takehome.send { height: 112px; justify-content: center; text-align: center; background: var(--sky); color: var(--navy); }
 .takehome.send b { font-size: 46px; color: var(--navy); }
 .takehome.send i { margin-top: 4px; font-size: 27px; color: var(--navy); }
 .ranks.duel .tabs { display: none; }
-.ranks.duel li { height: 96px; padding: 4px 12px 0; font-size: 54px; grid-template-columns: 34px 124px 1fr 160px; }
+.ranks.duel li { height: 96px; padding: 4px 12px 0; font-size: 54px; grid-template-columns: 34px 172px 1fr 152px; }
 .ranks.duel .role { font-size: 20px; }
 .ranks.duel .chase { margin: 26px 0 30px; }
 .ranks.duel .takehome { margin-bottom: 24px; }
@@ -290,8 +290,12 @@ body[data-mode="board"] {
 .duelbox p { font-size: 38px; line-height: 1; }
 .m-title:has(+ .m-home) { margin: 4px 0 6px; }
 .m-home { display: flex; align-items: center; gap: 24px; }
-.m-home .qr { flex: none; width: 225px; height: 225px; }
-.m-home b { display: block; font-size: 54px; line-height: 0.98; font-style: italic; color: #fff; }
+.b-latest:has(.m-home) { padding-top: 14px; }
+.b-latest:has(.m-home) h2 { display: none; } /* room for a code that a line of people can scan */
+.m-top:has(~ .m-home) .m-ini { font-size: 98px; }
+.m-top:has(~ .m-home) .m-score { font-size: 90px; }
+.m-home .qr { flex: none; width: 306px; height: 306px; }
+.m-home b { display: block; font-size: 52px; line-height: 0.98; font-style: italic; color: #fff; }
 .m-home span { display: block; margin-top: 10px; font-size: 27px; line-height: 1.16; color: var(--ice); }
 /* A thumb needs bigger letters: the panel lies over the card until the name is typed. */
 .phone .entry { position: absolute; right: 0; width: 1190px; height: 980px; background: rgba(8, 20, 48, 0.97); }
@@ -302,10 +306,28 @@ body[data-mode="board"] {
 .phone .actions { margin-top: 16px; }
 .phone .actions button { height: 124px; font-size: 56px; }
 .phone button { touch-action: manipulation; } /* two quick taps are two letters, not a zoom */
-.phone .corner, .phone .next { display: none; }
-.phone .more { grid-template-columns: 1fr; }
-.turn { display: none; position: fixed; inset: 0; z-index: 9; place-items: center; text-align: center; background: var(--navy); }
-.turn svg { width: 132px; fill: none; stroke: var(--sky); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-.turn b { display: block; margin: 18px 0 26px; font-size: 32px; font-style: italic; letter-spacing: 0.03em; }
-.turn button { padding: 16px 26px 13px; font-size: 21px; color: #1B0A00; background: linear-gradient(100deg, #FF7A1A, #FFB057); }
-@media (orientation: portrait) { .phone .turn { display: grid; } }
+.phone .corner { right: 0; bottom: auto; top: 0; }
+.phone .corner button { display: none; }
+.phone .corner [data-action="sound"] { display: block; padding: 22px 30px 16px; font-size: 40px; color: var(--ice); }
+.phone .more button { height: 124px; }
+
+/* An upright phone starts here. --u: one hundredth of the width, less on a short screen. */
+.upright { --u: min(1vw, 0.52vh); display: none; position: fixed; inset: 0; z-index: 9; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 4); padding: calc(var(--u) * 4); text-align: center;
+  background: radial-gradient(120% 50% at 20% 18%, rgba(155, 228, 255, 0.20), transparent 70%), radial-gradient(110% 46% at 88% 74%, rgba(0, 174, 239, 0.24), transparent 70%), linear-gradient(160deg, #0F3C78, var(--navy-2) 45%, var(--navy)); }
+.upright .logo { font-size: calc(var(--u) * 18.5); text-shadow: 0 0 calc(var(--u) * 6) rgba(0, 174, 239, 0.85), 0 calc(var(--u) * 0.9) 0 rgba(0, 90, 150, 0.9); }
+.up-ask { margin-top: calc(var(--u) * -2.6); font-size: calc(var(--u) * 7.4); letter-spacing: 0.03em; color: var(--ice); }
+.up-rule { max-width: calc(var(--u) * 78); font-size: calc(var(--u) * 5.2); line-height: 1.3; font-weight: 400; }
+.upright .duelbox { position: static; width: calc(var(--u) * 84); height: auto; padding: calc(var(--u) * 3.4) calc(var(--u) * 4) calc(var(--u) * 3); border-width: 2px; text-align: center; }
+.upright .duelbox span { font-size: calc(var(--u) * 6.4); }
+.upright .duelbox .badge { padding: 0.12em 0.6em 0; font-size: 0.72em; vertical-align: 0.1em; }
+.upright .duelbox b { font-size: calc(var(--u) * 21); }
+.upright .duelbox p { font-size: calc(var(--u) * 4.9); }
+.up-play { width: calc(var(--u) * 84); padding: 0.32em 0 0.18em; font-size: calc(var(--u) * 13); font-style: italic; line-height: 1.15; color: #1B0A00; background: linear-gradient(100deg, #FF7A1A, #FFB057); clip-path: polygon(5% 0, 100% 0, 95% 100%, 0 100%); }
+.up-levels { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 4); width: calc(var(--u) * 84); }
+.up-levels button { padding: 0.42em 0 0.28em; font-size: calc(var(--u) * 7); font-style: italic; background: rgba(4, 16, 44, 0.9); border: 2px solid var(--sky); }
+.up-levels [data-level="pro"] { border-color: var(--orange); }
+.up-turn { display: flex; align-items: center; gap: 0.5em; font-size: calc(var(--u) * 6); font-style: italic; color: var(--amber); }
+.up-turn svg { width: calc(var(--u) * 12); fill: none; stroke: var(--sky); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.up-sound { padding: 0.7em 1.4em 0.5em; font-size: calc(var(--u) * 4.4); color: var(--ice); border: 2px solid var(--line); }
+.up-legal { max-width: calc(var(--u) * 80); font-size: max(10px, calc(var(--u) * 2.7)); font-weight: 400; color: var(--dim); }
+@media (orientation: portrait) { .phone:not(.go) .upright { display: flex; } }

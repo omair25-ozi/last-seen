@@ -172,7 +172,7 @@ export function createOperatorPanel({ doc, win, app, storage, audio, setSkin, ge
     const benchmark = settings.getBenchmark();
     for (const button of panel.querySelectorAll('[data-reads]')) button.classList.toggle('on', Number(button.dataset.reads) === current.readsPerRun);
     $('op-sound').textContent = `SOUND: ${current.soundOn ? 'ON' : 'OFF'}`;
-    $('op-qr').textContent = `QR CODE: ${current.takeHome ? 'ON' : 'OFF'}`;
+    $('op-qr').textContent = `QR CODE: ${app.fixedSeed ? 'OFF (FIXED SEED)' : current.takeHome ? 'ON' : 'OFF'}`;
     $('op-skin').textContent = `SKIN: ${getSkin() === 'debug' ? 'DEBUG MODE' : 'CLASSIC'}`;
     mode.value = benchmark?.source || 'sample';
     name.value = benchmark?.name || 'PRO';
@@ -216,6 +216,7 @@ export function createOperatorPanel({ doc, win, app, storage, audio, setSkin, ge
     button.blur?.();
     const action = button.dataset.op;
     if (action === 'close') close();
+    else if (action === 'title') { app.toAttract(); close(); } // the run of somebody who walked away
     else if (action === 'record') { toggleRecording(); renderSettings(); }
     else if (action === 'board') (openBoard || openBoardWindow)();
     else if (action === 'sound') {

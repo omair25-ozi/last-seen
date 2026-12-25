@@ -1,15 +1,13 @@
 // Mouse first: one left button does everything. The keyboard is an extra way: Enter starts a run, Space or Enter shoots,
-// letters are the initials; plus F (full screen), B (second screen) and M (music on/off) for booth staff. Attached once; returns a detach function.
-export function attachInput({ win, doc, canvas, renderer, app, audio, ui }) {
+// letters are the initials, Esc goes back; plus F (full screen), B (second screen) and M (music on/off) for booth staff. Attached once; returns a detach function.
+// at: a point on the screen -> a point on the canvas (fit.js).
+export function attachInput({ win, doc, renderer, app, audio, ui, at = (x, y) => [x, y] }) {
   let aimed = false;
-  const toStage = (ev) => {
-    const r = canvas.getBoundingClientRect();
-    return renderer.toStage(ev.clientX - r.left, ev.clientY - r.top);
-  };
+  const toStage = (ev) => renderer.toStage(...at(ev.clientX, ev.clientY));
   const onDown = (ev) => {
     if (ev.button !== 0 || ev.isPrimary === false) return;
     if (app.paused) return;
-    if (ev.target.closest && ev.target.closest('button, .turn')) return;
+    if (ev.target.closest && ev.target.closest('button, .upright')) return;
     const p = toStage(ev);
     if (p.x <= 80 && p.y >= 1000) { ui.cornerClick(); return; }
     if (app.mode !== 'attract') aimed = true;
@@ -38,7 +36,10 @@ export function attachInput({ win, doc, canvas, renderer, app, audio, ui }) {
     if (ev.target?.closest?.('button, input, select, textarea, a, [contenteditable="true"]')) return;
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const k = ev.key;
-    if (app.mode === 'card' && !app.entry.closed) {
+    if (k === 'Escape') {                // out of here: back to the title, one step at a time
+      if (app.mode === 'play') app.toAttract();
+      else if (app.mode === 'card') { if (app.entry.closed) app.nextPlayer(); else app.skipInitials(); }
+    } else if (app.mode === 'card' && !app.entry.closed) {
       if (/^[a-zA-Z]$/.test(k)) app.typeLetter(k);
       else if (k === 'Backspace') app.backspace();
       else if (k === 'Enter') app.submitInitials();

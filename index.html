@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LAST SEEN</title>
-  <meta name="description" content="LAST SEEN: the enemy ran into the smoke. Where are they NOW? A mouse-only smoke-read shooter for event booths.">
+  <meta name="description" content="LAST SEEN: the enemy ran into the smoke. Where are they NOW? A one-button smoke-read shooter for event booths.">
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23050B1E'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23FF7A1A' stroke-width='5'/%3E%3Cpath d='M32 5v14M32 45v14M5 32h14M45 32h14' stroke='%2300AEEF' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
@@ -29,6 +29,7 @@
       <nav class="corner" aria-label="Booth setup">
         <button type="button" data-action="fullscreen" title="Full screen (F)">FULL SCREEN</button>
         <button type="button" data-action="board" title="Open the leaderboard for the second monitor (B)">2ND SCREEN</button>
+        <button type="button" data-action="sound">SOUND: ON</button>
       </nav>
     </section>
 
@@ -56,8 +57,8 @@
           <p id="chase" class="chase"></p>
           <button type="button" id="takehome" class="takehome" data-action="send" hidden></button>
           <div class="more">
-            <button type="button" class="primary again" data-action="play">PLAY AGAIN</button>
-            <button type="button" class="next" data-action="next">NEXT<br>PLAYER</button>
+            <button type="button" id="again" class="primary again" data-action="play">PLAY AGAIN</button>
+            <button type="button" id="next" class="next" data-action="next">NEXT<br>PLAYER</button>
           </div>
         </div>
         <div class="idle" id="idle"></div>
@@ -129,6 +130,7 @@
           <section class="operator-block operator-actions">
             <h3>BOOTH ACTIONS</h3>
             <div class="operator-buttons">
+              <button type="button" class="operator-button" data-op="title">STOP RUN: BACK TO TITLE</button>
               <button id="op-record" type="button" class="operator-button" data-op="record">RECORD CLIP</button>
               <button type="button" class="operator-button" data-op="board">OPEN BOARD WINDOW</button>
               <button type="button" class="operator-button" data-op="export">EXPORT CSV</button>
@@ -145,8 +147,21 @@
 
   <div id="rec-dot" class="rec-dot" hidden></div>
 
-  <!-- Only on a phone that is held upright: the field is wide. -->
-  <div id="turn" class="turn"><div><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M8 40a26 26 0 0 0 20 18M22 52l6 6-7 5"/></svg><b>TURN YOUR PHONE</b><button type="button" data-action="wide">TAP FOR FULL SCREEN</button></div></div>
+  <!-- Only on a phone that is held upright: the start screen. The game itself is wide. -->
+  <div id="upright" class="upright">
+    <p class="logo">LAST SEEN</p>
+    <p class="up-ask">WHERE ARE THEY NOW?</p>
+    <div id="up-duel" class="duelbox" hidden></div>
+    <p id="up-rule" class="up-rule">They run into the smoke and keep moving. Shoot where they are now.</p>
+    <button type="button" id="up-play" class="up-play" data-action="begin">PLAY</button>
+    <div id="up-levels" class="up-levels">
+      <button type="button" data-action="begin" data-level="easy">EASY</button>
+      <button type="button" data-action="begin" data-level="pro">PRO</button>
+    </div>
+    <p class="up-turn"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M8 40a26 26 0 0 0 20 18M22 52l6 6-7 5"/></svg>THEN TURN YOUR PHONE</p>
+    <button type="button" class="up-sound" data-action="sound">SOUND: ON</button>
+    <p class="up-legal">Fan-made booth game. Not affiliated with or endorsed by Cloud9 or JetBrains.</p>
+  </div>
 
   <script type="module" src="src/main.js"></script>
 </body>

@@ -97,6 +97,6 @@ test('leaderboard: how much was missing to the next name', () => {
   assert.equal(chaseText(rows, 499), '2 MORE BEATS BBB');
   assert.equal(chaseText(rows, 500), '1 MORE BEATS BBB');
   assert.equal(chaseText(rows, 501), '400 MORE BEATS AAA');
-  assert.equal(chaseText(rows, 901), 'NOBODY IS AHEAD OF YOU TODAY');
+  assert.equal(chaseText(rows, 901), 'YOU LEAD TODAY');
   assert.match(miniRows([]), /NOBODY YET/);
 });

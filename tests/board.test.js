@@ -1,7 +1,7 @@
 // The two screens together: a real App and a real second screen on one storage, connected like two windows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startBoard } from '../src/board.js';
+import { startBoard, withEarly } from '../src/board.js';
 import { createLeaderboard, createMemoryStorage, SCORES_KEY, LIVE_KEY } from '../src/leaderboard.js';
 import { CARD_DONE, RESULTS_IDLE } from '../src/config.js';
 import { BOTS } from '../src/bots.js';
@@ -53,6 +53,33 @@ test('second screen: the result stays a secret until the card has shown it', () 
   assert.match(b.list()[0], /^OMR /);
   assert.equal(b.list().length, 2, 'the live row is gone');
   assert.equal(b.el['b-live'].textContent, 'NEXT PLAYER: YOU?');
+});
+
+test('second screen: a saved name is there at once, also while the storage of the other window is still behind', () => {
+  let old = null;                        // what this window still reads
+  const storage = createMemoryStorage();
+  const read = storage.getItem;
+  storage.getItem = (k) => (k === SCORES_KEY && old !== null ? old : read(k));
+  const row = { l: 'normal', i: '---', anonymous: true, s: 4000, r: 'reader', m: 20, d: 40, b: 0, seed: 'd', k: 'd#0.1', t: 5, id: 'a' };
+  storage.setItem(SCORES_KEY, JSON.stringify([row]));
+  old = read(SCORES_KEY);
+  let early = { ...row, i: 'OMR', anonymous: false };
+  const lb = createLeaderboard(withEarly(storage, () => early));
+  assert.equal(lb.latest('d').i, 'OMR');
+  assert.deepEqual(lb.top({ seed: 'd', level: 'normal', reads: 9, n: 10 }).map((e) => e.i), ['OMR']);
+  assert.equal(lb.all().length, 1);
+  early = null;
+  assert.equal(lb.latest('d').i, '---', 'only for a moment');
+  old = null;
+  storage.setItem(SCORES_KEY, JSON.stringify([{ ...row, i: 'OMS', anonymous: false }]));
+  early = { ...row, i: 'OMR', anonymous: false };
+  assert.equal(lb.latest('d').i, 'OMS', 'the stored name wins as soon as it is there');
+});
+
+test('second screen: the code of a run, but never of a fixed challenge', () => {
+  const end = (opts) => { const b = booth(opts); b.app.startGame({ again: true }); b.play(BOTS.pro, 'p'); b.go(CARD_DONE + 0.1); typeName(b.app, 'OMR'); b.poll(); return b.el['b-card'].innerHTML; };
+  assert.match(end({}), /TAKE IT HOME/);
+  assert.doesNotMatch(end({ seed: 'finals' }), /TAKE IT HOME|<svg/);
 });
 
 test('second screen: the banner never stays for the next player', () => {

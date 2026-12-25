@@ -8,7 +8,8 @@ import { attachInput } from './input.js';
 import { createUI } from './ui.js';
 import { startBoard } from './board.js';
 import { fixedSeed, eventName, debugHandle } from './rng.js';
-import { W, H, STORAGE_PREFIX, DEFAULT_EVENT } from './config.js';
+import { STORAGE_PREFIX, DEFAULT_EVENT, PHONE_ENTRY } from './config.js';
+import { fitStage } from './fit.js';
 import { SCORES_KEY, STATS_KEY, LIVE_KEY } from './leaderboard.js';
 import { installHooks, attachShortcuts } from './operator-hooks.js';
 import { createRecorder } from './recorder.js';
@@ -30,7 +31,7 @@ function safeStorage(win) {
 }
 
 function boot(win, doc) {
-  const { search } = win.location;
+  const { search, hash } = win.location;
   const seed = fixedSeed(search);
   const autoRecord = new URLSearchParams(search).has('rec');
   const showDot = (on) => { doc.getElementById('rec-dot').hidden = !on; };
@@ -41,16 +42,18 @@ function boot(win, doc) {
   const storage = soak ? soakStorage(safeStorage(win)) : safeStorage(win);
   const sync = createSync({ storage, win, shared: [SCORES_KEY, STATS_KEY, LIVE_KEY, SKIN_KEY] });
   const stage = doc.getElementById('stage');
-  const fitStage = () => {
-    const k = Math.min(win.innerWidth / W, win.innerHeight / H);
-    stage.style.transform = `translate(${(win.innerWidth - W * k) / 2}px, ${(win.innerHeight - H * k) / 2}px) scale(${k})`;
+  const upright = () => phone && is('(orientation: portrait)');
+  let fit = null;
+  const placeStage = () => {
+    fit = fitStage(win.innerWidth, win.innerHeight, upright());
+    stage.style.transform = fit.stage;
   };
 
   useSkin(storage.getItem(SKIN_KEY));
 
   if (new URLSearchParams(search).get('screen') === 'board') {
-    fitStage();
-    win.addEventListener('resize', fitStage);
+    placeStage();
+    win.addEventListener('resize', placeStage);
     skinPage(doc);
     const lookAgain = () => { if (useSkin(storage.getItem(SKIN_KEY)) !== doc.body.dataset.skin) skinPage(doc); };
     sync.on(lookAgain);                  // before the board's own listener, so it already uses the new title names
@@ -66,15 +69,20 @@ function boot(win, doc) {
 
   const canvas = doc.getElementById('view');
   const audio = createAudio();
-  const app = new App({ seed, eventName: eventName(search, DEFAULT_EVENT), storage, sync: soak ? null : sync, audio: soak ? null : audio, duel: parseDuel(search), home: phone });
+  const app = new App({
+    seed, eventName: eventName(search, phone ? '' : DEFAULT_EVENT), storage, sync: soak ? null : sync, audio: soak ? null : audio,
+    duel: parseDuel(hash) || parseDuel(search), home: phone, entryDelay: phone ? PHONE_ENTRY : 0,
+    salt: soak ? '' : Math.random().toString(36).slice(2, 5),
+  });
+  win.addEventListener('hashchange', () => { if (parseDuel(win.location.hash)) win.location.reload(); }); // the next duel in the same tab
   doc.body.classList.toggle('phone', phone);
   audio.setSoundMuted(!app.operatorSettings.get().soundOn);
   const renderer = new Renderer({ canvas, ctx: canvas.getContext('2d', { alpha: false }), makeCanvas: () => doc.createElement('canvas') });
   renderer.reduced = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const ui = createUI({ doc, win, app, audio, storage, reduced: renderer.reduced, onBoard: (w) => sync.linkBoard(w), setSkin, getSkin: skinName, homeUrl, phone });
-  if (phone) doc.addEventListener('click', () => ui.goWide(), { once: true }); // the first tap; after that people decide
+  if (phone) doc.addEventListener('click', (ev) => { if (!ev.target.closest('[data-action="begin"]')) ui.goWide(); }, { once: true }); // the first tap; after that people decide
   app.events.on('session', ({ session }) => renderer.attach(session));
-  const detachInput = soak ? () => {} : attachInput({ win, doc, canvas, renderer, app, audio, ui });
+  const detachInput = soak ? () => {} : attachInput({ win, doc, renderer, app, audio, ui, at: (x, y) => fit.at(x, y) });
   const recorder = createRecorder({ win, doc, renderer, audioTrack: () => audio.recordTrack(), onChange: showDot });
 
   function showSkin() {
@@ -98,10 +106,11 @@ function boot(win, doc) {
   const offKeys = attachShortcuts(win);
 
   function layout() {
-    canvas.style.width = `${win.innerWidth}px`;
-    canvas.style.height = `${win.innerHeight}px`;
-    renderer.resize(win.innerWidth, win.innerHeight, Math.min(2, win.devicePixelRatio || 1));
-    fitStage();
+    placeStage();
+    canvas.style.width = `${fit.w}px`;
+    canvas.style.height = `${fit.h}px`;
+    canvas.style.transform = fit.canvas;
+    renderer.resize(fit.w, fit.h, Math.min(2, win.devicePixelRatio || 1));
   }
   win.addEventListener('resize', layout);
   layout();
@@ -114,7 +123,8 @@ function boot(win, doc) {
   }
 
   function step(dt) {
-    if (!phone || !is('(orientation: portrait)')) app.tick(dt); // an upright phone shows TURN YOUR PHONE: the run waits
+    if (upright() && !doc.body.classList.contains('go')) return; // the upright start screen covers everything
+    app.tick(dt);
     renderer.draw(app, app.paused ? 0 : dt);
     ui.frame(app.paused ? 0 : dt);
     audio.update();

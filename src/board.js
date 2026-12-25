@@ -2,7 +2,7 @@
 // and a banner when somebody takes first place.
 // News from the game window arrives over BroadcastChannel / storage events; polling covers the rest,
 // so it works offline and from a local file.
-import { createLeaderboard, createDayStats, readJSON, LIVE_KEY } from './leaderboard.js';
+import { createLeaderboard, createDayStats, readJSON, LIVE_KEY, SCORES_KEY } from './leaderboard.js';
 import { num, timingText, readText } from './results.js';
 import { titleName } from './skin.js';
 import { dailySeed } from './rng.js';
@@ -16,6 +16,7 @@ const POLL_MS = 1500;
 const STALE_MS = 45000;                  // no news for this long: the game window was closed
 const FRESH_MS = 45000;                  // how long a new result stays highlighted
 const BANNER_MS = 9000;
+const EARLY_MS = 5000;                   // how long a name from a message stands in for the stored one
 
 export function liveText(live, now) {
   if (!live || now - live.t > STALE_MS || live.mode === 'attract' || live.done) return { on: false, text: 'NEXT PLAYER: YOU?' };
@@ -48,13 +49,33 @@ export function newLeader(before, after) {
   return level ? { level, entry: after[level] } : null;
 }
 
+// A saved name arrives as a message, but the storage of the other window can be up to a second behind it. Until it has caught up,
+// the scores are read with this row in place. row(): the row of the message or null.
+export function withEarly(storage, row) {
+  return {
+    setItem: (k, v) => storage.setItem(k, v),
+    removeItem: (k) => storage.removeItem(k),
+    getItem(k) {
+      const raw = storage.getItem(k);
+      const e = k === SCORES_KEY ? row() : null;
+      if (!e) return raw;
+      try {
+        const rows = JSON.parse(raw || '[]');
+        const stored = rows.find((r) => r.id === e.id);
+        return stored && !stored.anonymous ? raw : JSON.stringify([...rows.filter((r) => r.id !== e.id), e]);
+      } catch { return raw; }
+    },
+  };
+}
+
 export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now(), homeUrl = '', debug = false }) {
   const $ = (id) => doc.getElementById(id);
   doc.title = 'LAST SEEN BOARD';          // start-booth finds the window by this name
   doc.body.dataset.mode = 'board';
   $('board').hidden = false;
   $('view').hidden = true;
-  const lb = createLeaderboard(storage);
+  let early = null;                      // the row of the last SAVE message
+  const lb = createLeaderboard(withEarly(storage, () => (early && now() - early.at < EARLY_MS ? early.row : null)));
   const stats = createDayStats(storage);
   let code = { link: '', svg: '' };      // the QR code of the latest run, made once
   const st = { day: null, reads: 9, html: '', live: null, pending: null, leaders: null, banner: null }; // pending: a card whose player is still typing initials
@@ -105,7 +126,7 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
 
   // A run with a name can be scanned here while the next fan already plays.
   function takeHome(card) {
-    const link = takeHomeOn(storage) ? duelLink(card, homeUrl) : '';
+    const link = !seed && takeHomeOn(storage) ? duelLink(card, homeUrl) : ''; // never the clouds of a fixed challenge
     if (link !== code.link) code = { link, svg: link && qrSVG(link, `QR code: play the clouds of ${card.i}`) };
     return code.svg && `<div class="m-home">${code.svg}<div><b>TAKE IT HOME</b><span>SCAN IT. SAME CLOUDS ON YOUR PHONE. WHO BEATS ${esc(card.i)}?</span></div></div>`;
   }
@@ -147,7 +168,10 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
     } else if (msg.type === 'card') {
       st.pending = msg.data && !msg.data.skipped ? { ...msg.data, at: now() } : null;
     }
-    else if (msg.type === 'score') st.pending = null;
+    else if (msg.type === 'score') {
+      st.pending = null;
+      early = msg.data?.entry ? { row: msg.data.entry, at: now() } : null;
+    }
     refresh();
   });
   const id = win.setInterval(poll, POLL_MS);

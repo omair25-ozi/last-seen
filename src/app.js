@@ -6,7 +6,7 @@ import { Bot, BOTS, proBotRun } from './bots.js';
 import { dailySeed } from './rng.js';
 import { createLeaderboard, createDayStats, readBenchmark, sanitizeInitials, isAllowedInitials, LIVE_KEY } from './leaderboard.js';
 import { levelId } from './levels.js';
-import { RESULTS_IDLE, ABANDON_IDLE, REPLAY_START, REPLAY_TIME, CARD_SCORE, CARD_DONE, DEFAULT_EVENT } from './config.js';
+import { RESULTS_IDLE, TAKEHOME_IDLE, ABANDON_IDLE, REPLAY_START, REPLAY_TIME, CARD_SCORE, CARD_DONE, DEFAULT_EVENT } from './config.js';
 import { createOperatorSettings, createOperatorStats } from './operator.js';
 import { titleName } from './skin.js';
 
@@ -22,15 +22,20 @@ export class App {
   // seed: a fixed challenge seed (?seed=...). Leave it out for a normal booth day: the TODAY board follows
   // the calendar and every player gets a fresh sequence, so the queue cannot learn the reads by watching.
   // eventName: printed on the card.
-  // duel: a run somebody took home (?vs=..., see duel.js). The first run plays the same clouds against its score.
+  // duel: a run somebody took home (#vs=..., see duel.js). The first run plays the same clouds against its score, and so does a rematch.
   // home: somebody's own phone, not a booth: the card stays until they are done with it.
-  constructor({ seed = null, eventName = DEFAULT_EVENT, storage, sync = null, audio = null, now = () => Date.now(), duel = null, home = false }) {
+  // entryDelay: seconds the initials wait longer than at a booth.
+  // salt: a few random letters in every seed, so nobody can practise the first runs of the day on another machine.
+  constructor({ seed = null, eventName = DEFAULT_EVENT, storage, sync = null, audio = null, now = () => Date.now(), duel = null, home = false, entryDelay = 0, salt = '' }) {
     this.fixedSeed = seed;
     this.eventName = eventName;
     this.duel = duel;
     this.duelDone = false;
     this.duelRun = null;                // the duel this run belongs to
+    this.duelTries = 0;
     this.home = home || !!duel;
+    this.entryDelay = entryDelay;
+    this.salt = salt;
     this.storage = storage;
     this.sync = sync;
     this.audio = audio || NULL_AUDIO;
@@ -87,16 +92,27 @@ export class App {
 
   get duelOpen() { return !!this.duel && !this.duelDone; }
 
+  // A duel that is not won yet can be played again on the same clouds.
+  get canRematch() { return this.mode === 'card' && !!this.report.duel && this.report.duel.by <= 0; }
+
+  // This run may leave the booth as a link: it has a name, staff allow it, and it is not a fixed challenge. Those clouds must stay
+  // unknown to everybody who still has to play them.
+  get takeHome() {
+    const { closed, saved } = this.entry;
+    return this.mode === 'card' && !this.fixedSeed && closed && !!saved && !saved.anonymous && saved.s > 0 && this.operatorSettings.get().takeHome;
+  }
+  get idleLimit() { return this.takeHome ? TAKEHOME_IDLE : RESULTS_IDLE; }
+
   // From the title screen: any level, with the ghost demo. again (PLAY AGAIN): same level, no demo.
   startGame({ level = 'normal', again = false } = {}) {
     if (this.paused || this.mode === 'play') return false;
+    const duel = this.duelOpen || (again && this.canRematch) ? this.duel : null;
     this._dropDemo();
     this._dropSession();
     this.day = this._today();
     this.entry = freshEntry();
     this.report = null;
     this.tab = 'day';
-    const duel = this.duelOpen ? this.duel : null;
     this.duelRun = duel;
     if (duel) this.level = duel.level;
     else if (!again) this.level = levelId(level);
@@ -106,7 +122,7 @@ export class App {
     this.sessionElapsed = 0;
     this.operatorStats.start(this.day);
     this.sessionStarted = true;
-    const seed = duel ? duel.seed : this.fixedSeed || `${this.day}#${this.stats.get(this.day).players}.${this.starts}`;
+    const seed = duel ? duel.seed : this.fixedSeed || `${this.day}#${this.stats.get(this.day).players}.${this.starts}${this.salt}`;
     this.session = new Session({ seed, level: this.level, demos: !again, readCount: this.readCount });
     this._wire(this.session);
     this.events.emit('session', { session: this.session });
@@ -214,6 +230,7 @@ export class App {
   _onOver(report) {
     const t = this.now();
     this._finishSession(false);
+    if (this.duelRun) this.duelTries++;
     this.stats.addPlayer(this.day, report.readPx, t);
     const configured = readBenchmark(this.storage, this.reportStorageError);
     const benchmark = configured && configured.readsPerRun === report.reads.length
@@ -222,9 +239,9 @@ export class App {
     this.report = {
       ...report, date: dailySeed(new Date(t)), event: this.eventName,
       benchmark,
-      duel: this.duelRun && { ...this.duelRun, by: report.score - this.duelRun.s },
+      duel: this.duelRun && { ...this.duelRun, by: report.score - this.duelRun.s, tries: this.duelTries },
     };
-    if (this.duelRun) this.duelDone = true; // the next run has fresh clouds
+    if (this.duelRun) this.duelDone = true; // the next run has fresh clouds, or it is a rematch
     this.entry.saved = this._save({ anonymous: true }, t);
     this.cardT = 0;
     this.cardStep = 0;
@@ -266,7 +283,7 @@ export class App {
     } else {
       this._tickCard(dt);
       this.idleT += dt;
-      if (!this.home && this.idleT >= RESULTS_IDLE) this.toAttract();
+      if (!this.home && this.idleT >= this.idleLimit) this.toAttract();
     }
   }
 
@@ -293,7 +310,7 @@ export class App {
     return { l, s, r, m, d, b };
   }
 
-  get cardReady() { return this.mode === 'card' && this.cardT >= CARD_DONE; }
+  get cardReady() { return this.mode === 'card' && this.cardT >= CARD_DONE + this.entryDelay; }
 
   // ---------- input ----------
   activity() { if (!this.paused) this.idleT = 0; }
@@ -308,6 +325,7 @@ export class App {
     if (this.mode === 'attract') { this.startGame(); return null; }
     if (this.mode === 'play') return this.session.click(x, y);
     if (this.cardT >= SKIP_AFTER && this.cardT < CARD_SCORE) this.cardT = CARD_SCORE;
+    else if (this.cardT >= CARD_DONE && !this.cardReady) this.cardT = CARD_DONE + this.entryDelay; // seen enough: the letters
     return null;
   }
 
@@ -352,7 +370,7 @@ export class App {
       e.error = '';
       this.audio.sfx('submit');
       this._live();
-      this._post('score', { seed: this.day, entryId: e.saved?.id });
+      this._post('score', { seed: this.day, entry: e.saved }); // the row itself: the other window may read the storage a little too early
     }
     if (e.error) this.audio.sfx('error');
     this.events.emit('entry', e);

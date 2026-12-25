@@ -5,7 +5,7 @@ import { BOTS, playSession } from '../src/bots.js';
 import { Session } from '../src/session.js';
 import { SCORES_KEY, STATS_KEY, BENCHMARK_KEY, LIVE_KEY, createLeaderboard, createMemoryStorage } from '../src/leaderboard.js';
 import { liveText, newLeader } from '../src/board.js';
-import { ABANDON_IDLE, CARD_DONE, INTRO_TIME, DEMO_TIME, TURN_TIME } from '../src/config.js';
+import { ABANDON_IDLE, CARD_DONE, INTRO_TIME, DEMO_TIME, TURN_TIME, TAKEHOME_IDLE } from '../src/config.js';
 import { makeApp, playThrough, tickFor, DT } from './helpers.js';
 
 const FIRST_START = INTRO_TIME + DEMO_TIME + TURN_TIME; // from the title screen: ghost demo and YOUR TURN first
@@ -37,7 +37,7 @@ test('full flow: attract -> three waves -> card -> initials -> leaderboard -> at
   assert.deepEqual([top.i, top.s, top.r, top.m, top.d, top.b], ['OMR', score, title, timingMs, readPx, baited]);
   assert.equal(app.stats.get('2026-12-22').players, 1);
 
-  tickFor(app, 19.5);
+  tickFor(app, TAKEHOME_IDLE - 0.5);      // the QR code gets ten seconds more than the 20 of a card without one
   assert.equal(app.mode, 'card');
   tickFor(app, 1);
   assert.equal(app.mode, 'attract');

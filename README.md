@@ -70,14 +70,19 @@ Each level has its own leaderboard, quick runs of six reads have theirs, and the
 
 A saved run gets a **QR code**, on the card and on the second screen, so a fan can scan it while the next one already plays. It opens the
 game on a phone with **the same clouds** and one name to beat: TAP TO BEAT OMR. The card then says YOU BEAT OMR or OMR WINS, and a
-button sends the same clouds on to the next friend. So one visit to the booth can travel further than the booth.
+button sends the same clouds on to the next friend. Who loses gets a **REMATCH** on the same clouds; the card then says "Try 2".
+So one visit to the booth can travel further than the booth.
 
 - The code is drawn by the game itself (`src/qr.js`), so the booth still needs no Wi-Fi. The fan's phone uses its own connection.
-- The link holds three initials, the score, the level, the number of reads and the seed of the run. Nothing is stored or counted anywhere.
+- The link holds three initials, the score, the level, the number of reads and the seed of the run. They stand behind the `#` of the address,
+  which a browser does not send to the server. The game itself sends nothing anywhere. A phone keeps its own scores in its own browser.
 - It leads to the address the game runs on. From a local file it leads to `PLAY_URL` in `src/config.js`: change that line for your own site.
 - Anybody can edit a link. A score nobody can reach, a blocked name or a broken link starts the normal game.
-- Staff can switch the code off in the operator panel (**QR CODE: ON**).
-- On a phone the letters are big, the card waits, and an upright phone shows TURN YOUR PHONE while the run is paused.
+- Staff can switch the code off in the operator panel (**QR CODE: ON**). With a fixed `?seed=` there is never a code: people in the queue could
+  practise the clouds of the tournament with it.
+- An upright phone gets its own start screen with the score to beat. The run then starts in full screen, turned sideways. Where a browser
+  cannot do that (an iPhone, or a locked rotation) the game turns its own picture, and the player turns the phone.
+- On a phone the letters are big and open after the result was seen, the card waits, and the title has a SOUND button.
 
 ---
 
@@ -101,10 +106,11 @@ monitor the leaderboard opens as a window you can drag. Staff guide in 8 steps: 
 they are on average. The run being played climbs the list as a live row. The result appears here only after the player has seen it on
 the card. When somebody takes first place on any level, a **NEW #1** banner crosses the screen. Runs without a name stand on no board.
 
-**Between players nothing needs doing:**
+**Between players nothing needs doing in most cases:**
 
-- the card returns to the title screen after 20 seconds without input,
-- a run with no click and no mouse movement for 18 seconds is dropped and nothing is saved,
+- the card returns to the title screen after 20 seconds without input, or after 30 while it shows a QR code,
+- a run with no click and no mouse movement for 18 seconds is dropped and nothing is saved. If the next person takes the mouse before that, they get the old
+  run: **Esc**, or **STOP RUN** in the operator panel, goes back to the title,
 - the TODAY board starts fresh at midnight by itself, also when nobody is playing.
 
 ## Operator panel
@@ -112,7 +118,7 @@ the card. When somebody takes first place on any level, a **NEW #1** banner cros
 Open with **Ctrl+Shift+O** or click the bottom-left corner five times within three seconds; close with
 **Esc** or the large **CLOSE** button. The game freezes while it is open. The panel can set a real PRO benchmark (three-letter name,
 TIMING, READ and SCORE) or use a clearly labelled **SAMPLE PRO (placeholder)**; select six or nine reads per run; turn sound on/off;
-switch CLASSIC / DEBUG MODE; switch the take-home QR code on or off; record a clip; open the board window; export a CSV; and clear today's scores with a second confirmation
+switch CLASSIC / DEBUG MODE; switch the take-home QR code on or off; stop the current run; record a clip; open the board window; export a CSV; and clear today's scores with a second confirmation
 click. Clearing today keeps all-time entries. The CSV contains `initials, score, timing ms, read px, baited, title, level, reads, date-time UTC, local date-time`;
 it excludes personal data. Sessions, average session length, abandonments and local storage use are shown in the panel. Settings
 are saved under `lastseen.` and survive reloads.
@@ -125,6 +131,7 @@ The keyboard shortcuts for the existing booth actions are:
 | Ctrl+Shift+B, or B | Open the leaderboard window |
 | Ctrl+Shift+K | Switch to **DEBUG MODE** and back: purple look, a bug as the enemy, smoke full of code, developer titles. Scores and boards stay the same |
 | M / F | Music on or off / full screen |
+| Esc | One step back: from a run or a saved card to the title. (In full screen by F the first Esc only leaves full screen) |
 
 (While initials are being typed, single letters are just letters.) Browsers allow sound only after the first click on the
 page; `start-booth.bat` allows it from the start.
@@ -135,8 +142,9 @@ closing the window, or the clip is lost. `?screen=board&rec=1` records the secon
 
 **The name of the event on the card:** add `?event=City+Games` to the address. Without it the card says FAN BOOTH.
 
-**Same reads for everyone (tournaments):** add `?seed=finals` (any word) to the address. Everyone then gets
-identical reads and that seed has its own board. Without it, each player gets a new sequence, so people in
+**Same reads for everyone (tournaments):** add `?seed=` and a word to the address. Everyone then gets
+identical reads and that seed has its own board. Take a word nobody can guess, for example `finals-7kq2`: the game is public, so whoever
+knows the word can practise. Without it, each player gets a new sequence, so people in
 the queue cannot learn it by watching.
 
 **Clearing the leaderboard:** scores live in the browser's localStorage under keys starting `lastseen.`.
@@ -204,7 +212,7 @@ Test results, the bot table and soak numbers are in [BUILD_LOG.md](BUILD_LOG.md)
 - Scores and titles are calibrated against simulated players, not yet against real ones.
 - The bad-word filter is a short fixed list of 3-letter strings.
 - The leaderboard is local to one browser on one machine (by design: no network).
-- Built for a mouse. The duel on a phone was played with simulated taps in Chrome's phone mode, not on a real phone. A finger is less exact
+- Built for a mouse. The duel on a phone was played with simulated taps in Chrome's phone mode, upright and wide, not on a real phone. A finger is less exact
   than a mouse, so the friend at home has the harder job.
 - Recording draws the game at 60 fps instead of the full screen rate, and can drop below 60 on a busy laptop (numbers in the build log).
 - `booth/start-booth.bat` has been run with one monitor and Chrome only, not yet with two monitors or Edge.
