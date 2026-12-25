@@ -22,9 +22,15 @@ export class App {
   // seed: a fixed challenge seed (?seed=...). Leave it out for a normal booth day: the TODAY board follows
   // the calendar and every player gets a fresh sequence, so the queue cannot learn the reads by watching.
   // eventName: printed on the card.
-  constructor({ seed = null, eventName = DEFAULT_EVENT, storage, sync = null, audio = null, now = () => Date.now() }) {
+  // duel: a run somebody took home (?vs=..., see duel.js). The first run plays the same clouds against its score.
+  // home: somebody's own phone, not a booth: the card stays until they are done with it.
+  constructor({ seed = null, eventName = DEFAULT_EVENT, storage, sync = null, audio = null, now = () => Date.now(), duel = null, home = false }) {
     this.fixedSeed = seed;
     this.eventName = eventName;
+    this.duel = duel;
+    this.duelDone = false;
+    this.duelRun = null;                // the duel this run belongs to
+    this.home = home || !!duel;
     this.storage = storage;
     this.sync = sync;
     this.audio = audio || NULL_AUDIO;
@@ -79,6 +85,8 @@ export class App {
     this._live();
   }
 
+  get duelOpen() { return !!this.duel && !this.duelDone; }
+
   // From the title screen: any level, with the ghost demo. again (PLAY AGAIN): same level, no demo.
   startGame({ level = 'normal', again = false } = {}) {
     if (this.paused || this.mode === 'play') return false;
@@ -88,14 +96,17 @@ export class App {
     this.entry = freshEntry();
     this.report = null;
     this.tab = 'day';
-    if (!again) this.level = levelId(level);
+    const duel = this.duelOpen ? this.duel : null;
+    this.duelRun = duel;
+    if (duel) this.level = duel.level;
+    else if (!again) this.level = levelId(level);
     this.starts++;
-    this.readCount = this.operatorSettings.get().readsPerRun;
-    this.ladder = this.topScores().filter((e) => e.s > 0).reverse();
+    this.readCount = duel ? duel.reads : this.operatorSettings.get().readsPerRun;
+    this.ladder = duel ? [{ id: 'duel', i: duel.i, s: duel.s }] : this.topScores().filter((e) => e.s > 0).reverse();
     this.sessionElapsed = 0;
     this.operatorStats.start(this.day);
     this.sessionStarted = true;
-    const seed = this.fixedSeed || `${this.day}#${this.stats.get(this.day).players}.${this.starts}`;
+    const seed = duel ? duel.seed : this.fixedSeed || `${this.day}#${this.stats.get(this.day).players}.${this.starts}`;
     this.session = new Session({ seed, level: this.level, demos: !again, readCount: this.readCount });
     this._wire(this.session);
     this.events.emit('session', { session: this.session });
@@ -211,7 +222,9 @@ export class App {
     this.report = {
       ...report, date: dailySeed(new Date(t)), event: this.eventName,
       benchmark,
+      duel: this.duelRun && { ...this.duelRun, by: report.score - this.duelRun.s },
     };
+    if (this.duelRun) this.duelDone = true; // the next run has fresh clouds
     this.entry.saved = this._save({ anonymous: true }, t);
     this.cardT = 0;
     this.cardStep = 0;
@@ -224,8 +237,8 @@ export class App {
 
   // This run as a row of the leaderboard. who: { anonymous: true } or { initials }.
   _save(who, t) {
-    const { score, title, timingMs, readPx, baited, level } = this.report;
-    return this.leaderboard.add({ ...who, score, title, titleText: titleName(title), timingMs, readPx, baited, reads: this.readCount, seed: this.day, level, t });
+    const { score, title, timingMs, readPx, baited, level, seed: run } = this.report;
+    return this.leaderboard.add({ ...who, score, title, titleText: titleName(title), timingMs, readPx, baited, reads: this.readCount, seed: this.day, run, level, t });
   }
 
   // ---------- per frame ----------
@@ -253,7 +266,7 @@ export class App {
     } else {
       this._tickCard(dt);
       this.idleT += dt;
-      if (this.idleT >= RESULTS_IDLE) this.toAttract();
+      if (!this.home && this.idleT >= RESULTS_IDLE) this.toAttract();
     }
   }
 
@@ -401,6 +414,8 @@ export class App {
   // Who is next to beat with this many points: the lowest name on today's board that is not beaten yet. null: nobody left.
   // A tie is not enough: the earlier run stays ahead.
   rival(points) { return this.ladder.find((e) => e.s >= points) || null; }
+  // ... and what the bar says when nobody is left.
+  get aheadText() { return this.duelRun ? `AHEAD OF ${this.duelRun.i}` : 'YOU ARE #1'; }
 
   // ---------- second screen ----------
   _post(type, data) {

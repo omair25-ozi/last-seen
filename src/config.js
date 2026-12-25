@@ -26,4 +26,5 @@ export const REPLAY_TIME = 3;     // ... and shows all reads in this time
 export const CARD_SCORE = 3.7;    // title and numbers land
 export const CARD_DONE = 4.3;     // initials entry opens
 
+export const PLAY_URL = 'https://omair25-ozi.github.io/last-seen/'; // where the QR code leads when the game runs from a local file; never opened by the game itself
 export const DEFAULT_EVENT = 'FAN BOOTH'; // printed on the card; ?event=NAME changes it

@@ -913,7 +913,7 @@ export class Renderer {
     b.name = rival ? rival.i : null;
     if (b.t < PASSED_TIME) this._type(`PASSED ${b.passed}!`, x, 45, 46 * (0.8 + 0.2 * pop(b.t / 0.2)), ORANGE, 1, 'right');
     else if (rival) this._type(`BEAT ${rival.i} ${num(rival.s)}`, x, 45, 40, ICE, 0.9, 'right');
-    else this._type('YOU ARE #1', x, 45, 46, ORANGE, 0.75 + 0.25 * Math.cos(this.clock * 6), 'right');
+    else this._type(app.aheadText, x, 45, 46, ORANGE, 0.75 + 0.25 * Math.cos(this.clock * 6), 'right');
   }
 
   _drawCrosshair(x, y, alpha = 1) {

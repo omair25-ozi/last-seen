@@ -15,6 +15,7 @@ import { createRecorder } from './recorder.js';
 import { SKIN_KEY, SKIN_NAMES, skinName, useSkin, skinPage } from './skin.js';
 import { autobotCount } from './autobot.js';
 import { startSoak, soakStorage } from './soakview.js';
+import { parseDuel, homeBase } from './duel.js';
 
 function safeStorage(win) {
   try {
@@ -33,6 +34,9 @@ function boot(win, doc) {
   const seed = fixedSeed(search);
   const autoRecord = new URLSearchParams(search).has('rec');
   const showDot = (on) => { doc.getElementById('rec-dot').hidden = !on; };
+  const homeUrl = homeBase(win.location);
+  const is = (query) => !!(win.matchMedia && win.matchMedia(query).matches);
+  const phone = is('(pointer: coarse)') && Math.min(win.screen.width, win.screen.height) <= 600;
   const soak = autobotCount(search);     // ?autobot=N: nobody plays, nothing is shared with the booth
   const storage = soak ? soakStorage(safeStorage(win)) : safeStorage(win);
   const sync = createSync({ storage, win, shared: [SCORES_KEY, STATS_KEY, LIVE_KEY, SKIN_KEY] });
@@ -50,7 +54,7 @@ function boot(win, doc) {
     skinPage(doc);
     const lookAgain = () => { if (useSkin(storage.getItem(SKIN_KEY)) !== doc.body.dataset.skin) skinPage(doc); };
     sync.on(lookAgain);                  // before the board's own listener, so it already uses the new title names
-    const stop = startBoard({ doc, win, storage, sync, seed, debug: debugHandle(search) });
+    const stop = startBoard({ doc, win, storage, sync, seed, homeUrl, debug: debugHandle(search) });
     const recorder = createRecorder({ win, doc, onChange: showDot }); // no sound on this screen
     const unhook = installHooks({ startRecording: recorder.start, stopRecording: recorder.stop, isRecording: () => recorder.recording });
     const offKeys = attachShortcuts(win);
@@ -62,11 +66,13 @@ function boot(win, doc) {
 
   const canvas = doc.getElementById('view');
   const audio = createAudio();
-  const app = new App({ seed, eventName: eventName(search, DEFAULT_EVENT), storage, sync: soak ? null : sync, audio: soak ? null : audio });
+  const app = new App({ seed, eventName: eventName(search, DEFAULT_EVENT), storage, sync: soak ? null : sync, audio: soak ? null : audio, duel: parseDuel(search), home: phone });
+  doc.body.classList.toggle('phone', phone);
   audio.setSoundMuted(!app.operatorSettings.get().soundOn);
   const renderer = new Renderer({ canvas, ctx: canvas.getContext('2d', { alpha: false }), makeCanvas: () => doc.createElement('canvas') });
   renderer.reduced = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const ui = createUI({ doc, win, app, audio, storage, reduced: renderer.reduced, onBoard: (w) => sync.linkBoard(w), setSkin, getSkin: skinName });
+  const ui = createUI({ doc, win, app, audio, storage, reduced: renderer.reduced, onBoard: (w) => sync.linkBoard(w), setSkin, getSkin: skinName, homeUrl, phone });
+  if (phone) doc.addEventListener('click', () => ui.goWide(), { once: true }); // the first tap; after that people decide
   app.events.on('session', ({ session }) => renderer.attach(session));
   const detachInput = soak ? () => {} : attachInput({ win, doc, canvas, renderer, app, audio, ui });
   const recorder = createRecorder({ win, doc, renderer, audioTrack: () => audio.recordTrack(), onChange: showDot });
@@ -108,7 +114,7 @@ function boot(win, doc) {
   }
 
   function step(dt) {
-    app.tick(dt);
+    if (!phone || !is('(orientation: portrait)')) app.tick(dt); // an upright phone shows TURN YOUR PHONE: the run waits
     renderer.draw(app, app.paused ? 0 : dt);
     ui.frame(app.paused ? 0 : dt);
     audio.update();

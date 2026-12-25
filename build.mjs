@@ -5,6 +5,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { PLAY_URL } from './src/config.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const IMPORT_RE = /^[ \t]*import\s+(?:\{([^}]*)}|\*\s+as\s+([\w$]+))\s+from\s+['"](\.[^'"]+)['"];?[ \t]*$/gm;
@@ -85,7 +86,8 @@ export async function build({ out = join(root, 'dist', 'last-seen.html'), quiet 
   // Booth rule: nothing may be fetched. Only data: URIs are allowed in src/href.
   const external = [...html.matchAll(/\s(?:src|href)\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1]).filter((u) => !u.startsWith('data:') && !u.startsWith('#'));
   if (external.length) throw new Error(`build still references external files: ${external.join(', ')}`);
-  if (/https?:\/\//i.test(html.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, ''))) throw new Error('build contains an http(s) URL');
+  const known = html.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, '').replaceAll(PLAY_URL, ''); // the second is text for the QR code, never opened
+  if (/https?:\/\//i.test(known)) throw new Error('build contains an http(s) URL');
   const net = js.match(/\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts/);
   if (net) throw new Error(`build contains a network call: ${net[0]}`);
 

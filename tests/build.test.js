@@ -25,7 +25,7 @@ test('build makes one self-contained offline HTML file', async (t) => {
     const js = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
     assert.doesNotThrow(() => new vm.Script(js), 'bundle parses');
     assert.match(html, /<style>[\s\S]*--sky[\s\S]*<\/style>/);
-    assert.ok(bytes < 250 * 1024, 'under 250 KB');
+    assert.ok(bytes < 280 * 1024, 'under 280 KB');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

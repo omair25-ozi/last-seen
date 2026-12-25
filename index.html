@@ -17,11 +17,12 @@
     <section id="attract" class="attract" hidden>
       <h1 class="logo">LAST SEEN</h1>
       <p class="tagline" id="tagline">WHERE ARE THEY NOW?</p>
-      <div class="cta">CLICK TO<br>PLAY</div>
+      <div class="cta" id="cta">CLICK TO<br>PLAY</div>
       <div class="levels">
         <button type="button" data-action="level" data-level="easy"><b>EASY</b><span>SLOWER</span></button>
         <button type="button" data-action="level" data-level="pro"><b>PRO</b><span>FASTER</span></button>
       </div>
+      <div class="duelbox" id="duelbox" hidden></div>
       <div class="protop"><h2>PRO TOP 3</h2><ol id="protop" class="mini"></ol></div>
       <div class="ticker"><span class="ticker-h">TODAY'S TOP 5</span><ol id="ticker"></ol></div>
       <p class="legal">Fan-made booth game. Not affiliated with or endorsed by Cloud9 or JetBrains.</p>
@@ -53,6 +54,7 @@
           </div>
           <ol id="rank-list" class="lb"></ol>
           <p id="chase" class="chase"></p>
+          <button type="button" id="takehome" class="takehome" data-action="send" hidden></button>
           <div class="more">
             <button type="button" class="primary again" data-action="play">PLAY AGAIN</button>
             <button type="button" class="next" data-action="next">NEXT<br>PLAYER</button>
@@ -120,6 +122,7 @@
               <button id="op-sound" type="button" class="operator-button" data-op="sound">SOUND: ON</button>
               <button type="button" class="operator-button" data-op="reads" data-reads="6">6 READS PER RUN</button>
               <button type="button" class="operator-button" data-op="reads" data-reads="9">9 READS PER RUN</button>
+              <button id="op-qr" type="button" class="operator-button" data-op="qr">QR CODE: ON</button>
               <button id="op-skin" type="button" class="operator-button" data-op="skin">SKIN: CLASSIC</button>
             </div>
           </section>
@@ -141,6 +144,9 @@
   </div>
 
   <div id="rec-dot" class="rec-dot" hidden></div>
+
+  <!-- Only on a phone that is held upright: the field is wide. -->
+  <div id="turn" class="turn"><div><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M8 40a26 26 0 0 0 20 18M22 52l6 6-7 5"/></svg><b>TURN YOUR PHONE</b><button type="button" data-action="wide">TAP FOR FULL SCREEN</button></div></div>
 
   <script type="module" src="src/main.js"></script>
 </body>

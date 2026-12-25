@@ -9,7 +9,7 @@ export function attachInput({ win, doc, canvas, renderer, app, audio, ui }) {
   const onDown = (ev) => {
     if (ev.button !== 0 || ev.isPrimary === false) return;
     if (app.paused) return;
-    if (ev.target.closest && ev.target.closest('button')) return;
+    if (ev.target.closest && ev.target.closest('button, .turn')) return;
     const p = toStage(ev);
     if (p.x <= 80 && p.y >= 1000) { ui.cornerClick(); return; }
     if (app.mode !== 'attract') aimed = true;

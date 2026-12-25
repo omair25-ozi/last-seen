@@ -8,6 +8,8 @@ import { Replay } from './replay.js';
 import { LEVELS } from './levels.js';
 import { CardFx } from './cardfx.js';
 import { createOperatorPanel } from './operator.js';
+import { duelLink, duelWords } from './duel.js';
+import { qrSVG } from './qr.js';
 
 const STATS_EARLY = 0.75;               // the small numbers come this many seconds before the title lands
 const CONFETTI_PERCENT = 55;            // of the best possible score
@@ -25,10 +27,16 @@ export function listRows(entries, n, markId, markClass) {
   for (let i = 0; i < n; i++) {
     const e = entries[i];
     html += e
-      ? `<li class="${e.id === 'live' ? 'live-row' : e.id === markId ? markClass : ''}"><span class="pos">${i + 1}</span><span class="ini">${e.anonymous ? 'YOU' : esc(e.i)}</span><span class="role">${e.note || titleName(e.r)}</span><span class="score">${num(e.s)}</span></li>`
+      ? `<li class="${e.id === 'live' ? 'live-row' : e.id === markId ? markClass : ''}"><span class="pos">${e.pos || i + 1}</span><span class="ini">${e.anonymous ? 'YOU' : esc(e.i)}</span><span class="role">${e.note || titleName(e.r)}</span><span class="score">${num(e.s)}</span></li>`
       : `<li class="empty"><span class="pos">${i + 1}</span><span class="ini">---</span><span class="role"></span><span class="score">-</span></li>`;
   }
   return html;
+}
+
+// The first n places. A run further down takes the last line, with its real place.
+export function aroundMe(entries, id, n) {
+  const at = entries.findIndex((e) => e.id === id);
+  return at < n ? entries.slice(0, n) : [...entries.slice(0, n - 1), { ...entries[at], pos: at + 1 }];
 }
 
 // Under the leaderboard: how little was missing. That is what makes people press PLAY AGAIN.
@@ -58,12 +66,12 @@ export function miniRows(entries, n = 3) {
   }).join('');
 }
 
-export function createUI({ doc, win, app, audio, storage, reduced = false, onBoard = () => {}, setSkin = () => {}, getSkin = skinName }) {
+export function createUI({ doc, win, app, audio, storage, reduced = false, onBoard = () => {}, setSkin = () => {}, getSkin = skinName, homeUrl = '', phone = false }) {
   const $ = (id) => doc.getElementById(id);
   const el = {
     attract: $('attract'), ticker: $('ticker'), card: $('card'), report: $('report'),
     chase: $('chase'), entry: $('entry'), slots: $('slots'), err: $('entry-err'), keys: $('keys'),
-    tagline: $('tagline'), protop: $('protop'), rankTitle: $('rank-title'), ranks: $('ranks'), rankList: $('rank-list'), idle: $('idle'),
+    cta: $('cta'), duelbox: $('duelbox'), takehome: $('takehome'), tagline: $('tagline'), protop: $('protop'), rankTitle: $('rank-title'), ranks: $('ranks'), rankList: $('rank-list'), idle: $('idle'),
   };
   for (const ch of LETTERS) {
     const b = doc.createElement('button');
@@ -82,6 +90,7 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
   let live = null;                       // parts of the current card that animate
   let idleText = '';
   let boardWin = null;
+  let link = '';                         // where the QR code of this card leads
 
   function onMode({ mode }) {
     doc.body.dataset.mode = mode;
@@ -89,6 +98,7 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
     el.card.hidden = mode !== 'card';
     if (mode !== 'card') { live = null; fx.clear(); }
     if (mode === 'attract') {
+      renderDuelTitle();
       const top = app.topScores({ tab: 'day', level: 'normal', n: 5 });
       el.protop.innerHTML = miniRows(app.topScores({ tab: 'day', level: 'pro', n: 3 }));
       el.ticker.innerHTML = top.length
@@ -97,7 +107,17 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
     }
   }
 
+  // Somebody opened a link they were sent: whose score, and that the clouds are the same.
+  function renderDuelTitle() {
+    const d = app.duelOpen ? app.duel : null;
+    el.attract.classList.toggle('duel', !!d);
+    el.cta.innerHTML = `${phone ? 'TAP' : 'CLICK'} TO<br>${d ? `BEAT ${esc(d.i)}` : 'PLAY'}`;
+    el.duelbox.hidden = !d;
+    el.duelbox.innerHTML = d ? `<span>${esc(d.i)} SCORED <em class="badge ${d.level}">${LEVELS[d.level].name}</em></span><b>${num(d.s)}</b><p>YOU GET THE SAME ${d.reads} CLOUDS</p>` : '';
+  }
+
   function onCard({ report: r }) {
+    const duel = r.duel ? duelWords(r.duel, r.reads.length) : null;
     const tile = (cls, name, text) => `<div class="${cls}"><span>${name}</span><b>${text}</b></div>`;
     const pro = r.benchmark;
     el.report.innerHTML = `
@@ -106,7 +126,7 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
       <div class="c-title">&nbsp;</div>
       <div class="c-row">
         <div>
-          <div class="c-why c-late">${esc(r.reason)}</div>
+          <div class="c-why c-late">${esc(duel ? duel.reason : r.reason)}</div>
           <div class="c-stats c-late">${tile('', 'TIMING', timingText(r.timingMs))}${tile('', 'READ', readText(r.readPx))}${r.baited ? tile('c-bait', 'BAITED', r.baited) : ''}</div>
         </div>
         ${tile('c-score', 'SCORE', '0')}
@@ -117,7 +137,7 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
     replay.load(r.reads);
     replay.draw(0);
     live = {
-      score: r.score, shown: 0, call: -1, reads: r.reads, scoreEl: q('.c-score b'), stats: q('.c-stats'), title: r.title, titleEl: q('.c-title'), party: r.percent >= CONFETTI_PERCENT,
+      score: r.score, shown: 0, call: -1, reads: r.reads, scoreEl: q('.c-score b'), stats: q('.c-stats'), title: r.title, duel, titleEl: q('.c-title'), party: duel ? r.duel.by > 0 : r.percent >= CONFETTI_PERCENT,
       late: [...el.report.querySelectorAll('.c-late')], ini: q('.c-ini'), hint: q('.c-hint'), rank: q('.c-rank'), landed: false,
     };
     el.report.style.animation = 'none';  // restart the entrance animation
@@ -145,10 +165,47 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
     if (e.closed) renderTabs();
   }
 
+  // The run as a link: a QR code at a booth, a button to send it on a phone. Not for a run without a name.
+  function renderTakeHome() {
+    const next = app.operatorSettings.get().takeHome ? duelLink(app.entry.saved, homeUrl) : '';
+    if (next !== link) {
+      link = next;
+      el.takehome.classList.toggle('send', phone);
+      el.takehome.innerHTML = !next ? '' : phone
+        ? '<span><b>SEND IT TO A FRIEND</b><i>SAME CLOUDS. CAN THEY BEAT YOU?</i></span>'
+        : `${qrSVG(next, 'QR code: play the same clouds on a phone')}<span><b>TAKE IT<br>HOME</b><i>SCAN IT AND PLAY<br>THESE ${app.readCount} CLOUDS ON<br>YOUR PHONE</i></span>`;
+    }
+    el.takehome.hidden = !next;
+  }
+
+  async function sendLink() {
+    if (!link) return;
+    const text = `I scored ${num(app.entry.saved.s)} in LAST SEEN. Same clouds, your turn: can you beat me?`;
+    const { navigator: nav } = win;
+    try {
+      if (phone && nav.share) { await nav.share({ title: 'LAST SEEN', text, url: link }); return; }
+      await nav.clipboard.writeText(phone ? `${text} ${link}` : link);
+      el.takehome.querySelector('b').textContent = 'LINK COPIED';
+    } catch { /* closed again, or not allowed here: the QR code still works */ }
+  }
+
   function renderTabs() {
+    const duel = app.report ? app.report.duel : null;
+    renderTakeHome();
+    el.ranks.classList.toggle('duel', !!duel);
+    if (duel) {                          // two names, one winner
+      const mine = { ...app.entry.saved, id: 'me' };
+      const theirs = { id: 'duel', i: duel.i, s: duel.s, note: 'SENT YOU THIS' };
+      el.rankTitle.textContent = `SAME ${app.readCount} CLOUDS`;
+      el.rankList.innerHTML = listRows(duel.by > 0 ? [mine, theirs] : [theirs, mine], 2, 'me', 'me');
+      el.chase.textContent = duel.by > 0 ? `${duel.i} WANTS TO SEE THIS` : `${num(1 - duel.by)} MORE BEATS ${duel.i}`;
+      return;
+    }
     el.rankTitle.textContent = `${LEVELS[app.level].name} BOARD`;
     for (const b of el.ranks.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === app.tab);
-    el.rankList.innerHTML = listRows(app.topScores({ also: app.entry.saved?.id }), 10, app.entry.saved?.id, 'me');
+    const id = app.entry.saved?.id;
+    const rows = link && !phone ? 6 : link ? 8 : 10;
+    el.rankList.innerHTML = listRows(aroundMe(app.topScores({ also: id, n: 300 }), id, rows), rows, id, 'me');
     el.chase.textContent = app.report ? chaseText(app.topScores({ tab: 'day', n: 300 }).filter((e) => e.id !== app.entry.saved?.id), app.report.score) : '';
   }
 
@@ -165,6 +222,14 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
       if (doc.fullscreenElement) doc.exitFullscreen().catch(() => {});
       else doc.documentElement.requestFullscreen().catch(() => {});
     } catch { /* not allowed here */ }
+  }
+
+  // A phone: full screen and on its side, where the browser allows it.
+  async function goWide() {
+    try {
+      await doc.documentElement.requestFullscreen();
+      await win.screen.orientation.lock('landscape');
+    } catch { /* an iPhone: people turn it by hand */ }
   }
 
   function openBoard() {
@@ -201,10 +266,14 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
       case 'level': app.startGame({ level: b.dataset.level }); break;
       case 'fullscreen': toggleFullscreen(); break;
       case 'board': openBoard(); break;
+      case 'send': sendLink(); break;
+      case 'wide': goWide(); break;
       default: break;
     }
   }
   doc.addEventListener('click', onClick);
+
+  const cardTitle = () => (live.duel ? live.duel.title : titleName(live.title));
 
   // ---------- per frame ----------
   function frame(dt = 0) {
@@ -226,7 +295,7 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
     if (!live.landed && t >= CARD_SCORE) {
       live.landed = true;
       live.scoreEl.textContent = num(live.score);
-      live.titleEl.textContent = titleName(live.title);
+      live.titleEl.textContent = cardTitle();
       live.titleEl.style.color = '';
       live.titleEl.classList.add('land');
       for (const n of live.late) n.classList.add('on');
@@ -236,7 +305,7 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
       el.entry.style.visibility = '';
       live.hint.classList.add('on');     // typing works from now on
     }
-    const text = app.idleT > 8 ? `NEXT PLAYER IN ${Math.max(0, Math.ceil(RESULTS_IDLE - app.idleT))}` : '';
+    const text = !app.home && app.idleT > 8 ? `NEXT PLAYER IN ${Math.max(0, Math.ceil(RESULTS_IDLE - app.idleT))}` : '';
     if (text !== idleText) {
       idleText = text;
       el.idle.textContent = text;
@@ -244,11 +313,11 @@ export function createUI({ doc, win, app, audio, storage, reduced = false, onBoa
   }
 
   return {
-    frame, toggleFullscreen, openBoard, toggleOperator: operator.toggle, closeOperator: operator.close, cornerClick: operator.cornerClick, fx,
+    frame, toggleFullscreen, goWide, openBoard, toggleOperator: operator.toggle, closeOperator: operator.close, cornerClick: operator.cornerClick, fx,
     refreshSkin() {
       el.tagline.textContent = `${skinName() === 'debug' ? 'DEBUG MODE. ' : ''}WHERE ARE THEY NOW?`;
       if (!live) return;
-      if (live.landed) live.titleEl.textContent = titleName(live.title);
+      if (live.landed) live.titleEl.textContent = cardTitle();
       renderEntry();
     },
     detach() {

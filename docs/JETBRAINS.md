@@ -26,6 +26,7 @@ Only what the repository and the screenshots show is listed here.
 | v3.4.1 check by eye: second-screen banner, build size | Claude Code in the Claude desktop app |
 | v3.5 CLOUD 9, live second screen, names to beat, separate boards | Claude Code in the Claude desktop app |
 | v3.5.1 fixes after a cold review: second screen, boards, upright screens | Claude Code in the Claude desktop app |
+| v3.6 take it home: QR code, duel link, phone view | Claude Code in the Claude desktop app |
 
 Task file 02 was put on hold and replaced by 03, so no code came from it (see `DECISIONS.md`).
 

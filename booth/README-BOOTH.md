@@ -11,6 +11,8 @@ You need: a Windows laptop with Chrome (or Edge), a mouse, and a second monitor 
    full screen, click it and press F11.
 5. **Between players: nothing to do.** The card goes back to the title after 20 seconds. If someone walks away in the
    middle of a run, the game resets after 18 seconds and saves nothing.
+   A saved run shows a QR code, on the card and on the second screen: fans scan it with their own phone and own connection to
+   play the same clouds at home. To switch it off: staff panel (step 7), **QR CODE: ON**.
 6. **New day:** the TODAY board starts empty at midnight by itself. All-time scores stay.
 7. **Keep the scores:** close both windows, then copy the folder `booth\profile` to a USB stick: it holds every score.
    To start with empty boards, close both windows and delete `booth\profile`.

@@ -9,7 +9,7 @@ resets itself for the next fan.
 
 **Play it in the browser: https://omair25-ozi.github.io/last-seen/** (leaderboard screen: https://omair25-ozi.github.io/last-seen/?screen=board)
 
-Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Version 3.5.1.
+Built for the Cloud9 x JetBrains hackathon, Category 3 "Event Mini Game". Version 3.6.
 
 > Fan-made booth game. Not affiliated with or endorsed by Cloud9 or JetBrains.
 > All art and sound is original and made in code. No third-party game names, maps, characters or assets are used.
@@ -66,6 +66,19 @@ Each level has its own leaderboard, quick runs of six reads have theirs, and the
 
 - One line shows what the **PRO BOT** scored: a simulated player that really plays the same number of reads. It is not a real pro.
 
+**Take it home**
+
+A saved run gets a **QR code**, on the card and on the second screen, so a fan can scan it while the next one already plays. It opens the
+game on a phone with **the same clouds** and one name to beat: TAP TO BEAT OMR. The card then says YOU BEAT OMR or OMR WINS, and a
+button sends the same clouds on to the next friend. So one visit to the booth can travel further than the booth.
+
+- The code is drawn by the game itself (`src/qr.js`), so the booth still needs no Wi-Fi. The fan's phone uses its own connection.
+- The link holds three initials, the score, the level, the number of reads and the seed of the run. Nothing is stored or counted anywhere.
+- It leads to the address the game runs on. From a local file it leads to `PLAY_URL` in `src/config.js`: change that line for your own site.
+- Anybody can edit a link. A score nobody can reach, a blocked name or a broken link starts the normal game.
+- Staff can switch the code off in the operator panel (**QR CODE: ON**).
+- On a phone the letters are big, the card waits, and an upright phone shows TURN YOUR PHONE while the run is paused.
+
 ---
 
 ## Booth setup (no Wi-Fi needed)
@@ -99,7 +112,7 @@ the card. When somebody takes first place on any level, a **NEW #1** banner cros
 Open with **Ctrl+Shift+O** or click the bottom-left corner five times within three seconds; close with
 **Esc** or the large **CLOSE** button. The game freezes while it is open. The panel can set a real PRO benchmark (three-letter name,
 TIMING, READ and SCORE) or use a clearly labelled **SAMPLE PRO (placeholder)**; select six or nine reads per run; turn sound on/off;
-switch CLASSIC / DEBUG MODE; record a clip; open the board window; export a CSV; and clear today's scores with a second confirmation
+switch CLASSIC / DEBUG MODE; switch the take-home QR code on or off; record a clip; open the board window; export a CSV; and clear today's scores with a second confirmation
 click. Clearing today keeps all-time entries. The CSV contains `initials, score, timing ms, read px, baited, title, level, reads, date-time UTC, local date-time`;
 it excludes personal data. Sessions, average session length, abandonments and local storage use are shown in the panel. Settings
 are saved under `lastseen.` and survive reloads.
@@ -169,6 +182,7 @@ npm run package                 # release/web/index.html and release/last-seen-w
 | `src/app.js` | Booth state machine: attract, play, card, initials, idle and walk-away resets |
 | `src/leaderboard.js`, `src/operator.js` | Local leaderboard, operator settings and stats, benchmark, crash recovery, CSV export and panel |
 | `src/sync.js`, `src/board.js` | Messages between windows; the second screen |
+| `src/duel.js`, `src/qr.js` | A run as a link and the duel that starts from it; the QR code encoder |
 | `src/render.js`, `src/art.js`, `src/cardfx.js` | Scenes and effects; the painted art; confetti on the card |
 | `src/callout.js` | Finds the place for 3-2-1, SHOOT NOW! and the result words where they cover neither the smoke nor the truth |
 | `src/audio.js`, `src/music.js` | WebAudio sounds and mixer; the music loop |
@@ -190,7 +204,8 @@ Test results, the bot table and soak numbers are in [BUILD_LOG.md](BUILD_LOG.md)
 - Scores and titles are calibrated against simulated players, not yet against real ones.
 - The bad-word filter is a short fixed list of 3-letter strings.
 - The leaderboard is local to one browser on one machine (by design: no network).
-- Built for a mouse. A single tap also works, but only simulated taps were tested, not a real touch screen.
+- Built for a mouse. The duel on a phone was played with simulated taps in Chrome's phone mode, not on a real phone. A finger is less exact
+  than a mouse, so the friend at home has the harder job.
 - Recording draws the game at 60 fps instead of the full screen rate, and can drop below 60 on a busy laptop (numbers in the build log).
 - `booth/start-booth.bat` has been run with one monitor and Chrome only, not yet with two monitors or Edge.
 

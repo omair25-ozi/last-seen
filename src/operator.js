@@ -5,13 +5,16 @@ import { titleName } from './skin.js';
 
 export const OPERATOR_SETTINGS_KEY = `${STORAGE_PREFIX}operator`;
 export const OPERATOR_STATS_KEY = `${STORAGE_PREFIX}operator-stats`;
-const DEFAULT_SETTINGS = { soundOn: true, readsPerRun: 9 };
+const DEFAULT_SETTINGS = { soundOn: true, readsPerRun: 9, takeHome: true }; // takeHome: the QR code on the card and on the second screen
 const CSV_HEADER = 'initials,score,timing ms,read px,baited,title,level,reads,date-time UTC,local date-time';
 
 const cleanSettings = (value) => ({
   soundOn: typeof value?.soundOn === 'boolean' ? value.soundOn : DEFAULT_SETTINGS.soundOn,
   readsPerRun: value?.readsPerRun === 6 ? 6 : 9,
+  takeHome: value?.takeHome !== false,
 });
+
+export const takeHomeOn = (storage) => cleanSettings(readJSON(storage, OPERATOR_SETTINGS_KEY, DEFAULT_SETTINGS)).takeHome;
 
 export function createOperatorSettings(storage, onStorageError = null) {
   let settings = cleanSettings(readJSON(storage, OPERATOR_SETTINGS_KEY, DEFAULT_SETTINGS, onStorageError));
@@ -169,6 +172,7 @@ export function createOperatorPanel({ doc, win, app, storage, audio, setSkin, ge
     const benchmark = settings.getBenchmark();
     for (const button of panel.querySelectorAll('[data-reads]')) button.classList.toggle('on', Number(button.dataset.reads) === current.readsPerRun);
     $('op-sound').textContent = `SOUND: ${current.soundOn ? 'ON' : 'OFF'}`;
+    $('op-qr').textContent = `QR CODE: ${current.takeHome ? 'ON' : 'OFF'}`;
     $('op-skin').textContent = `SKIN: ${getSkin() === 'debug' ? 'DEBUG MODE' : 'CLASSIC'}`;
     mode.value = benchmark?.source || 'sample';
     name.value = benchmark?.name || 'PRO';
@@ -218,6 +222,10 @@ export function createOperatorPanel({ doc, win, app, storage, audio, setSkin, ge
       const current = settings.get();
       const next = settings.update({ soundOn: !current.soundOn });
       audio.setSoundMuted(!next.soundOn);
+      renderSettings();
+    } else if (action === 'qr') {
+      settings.update({ takeHome: !settings.get().takeHome });
+      app.events.emit('leaderboard', { seed: app.day });
       renderSettings();
     } else if (action === 'reads') {
       settings.update({ readsPerRun: Number(button.dataset.reads) });

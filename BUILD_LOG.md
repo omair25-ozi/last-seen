@@ -1,5 +1,31 @@
 # Build log
 
+## v3.6 TAKE IT HOME: 25 Dec 2026
+
+Made with Claude Code in the Claude desktop app, outside WebStorm, on the branch `v3.6-take-home`. Claude chose and built it while Omair was
+away, because the 2025 winner had a card to take home and this game had none. Omair has not played it yet; it goes online only if he says so.
+
+- A saved run becomes a QR code on the card and on the second screen. The link starts the same clouds with one name to beat.
+- After such a duel the card says who won, shows both names and offers to send the same clouds on. The run after it has fresh clouds.
+- The QR encoder is new code (`src/qr.js`): byte mode, level M, versions 1 to 10. A link needs version 5, 37 x 37 squares.
+- With a code on the card the list beside it shows six places instead of ten; a run further down takes the last line with its real place.
+- Phone view: big letters, TURN YOUR PHONE, full screen where the browser allows it, no time limit on the card.
+- Small fault from before, fixed: rows in the list beside the card stuck out 16 px.
+
+### Checks
+
+- `node --test`: 132 tests passed, 10 of them new in `tests/duel.test.js`.
+- QR codes for every length from 1 to 213 bytes were read back with OpenCV's reader: 210 at once, the other 3 after giving it the corners
+  (its corner search failed, the content was right). The codes in screenshots of the card (1920, 1366 and 1280 px wide) and of the
+  second screen (1920 and 1280) were read too; the one at 1280 on the card only after enlarging and softening the picture.
+- A whole duel was played with simulated taps at 844 x 390 and 667 x 375. Letter keys are 52 x 44 px there (27 x 29 before).
+- Soak in Node: 500 sessions, heap 8.2 MB at the start and 8.9 MB at the end, storage 61.5 KB with 300 rows (each row now keeps its seed).
+
+### Not checked
+
+- No real phone, no real camera, no iPhone.
+- The link works only after this version is online: the public page still runs v3.5.1.
+
 ## v3.5.1 after a cold review: 24 Dec 2026
 
 Made with Claude Code in the Claude desktop app, outside WebStorm. A second Claude agent that had not built the game got v3.5 with the

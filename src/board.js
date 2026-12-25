@@ -8,6 +8,9 @@ import { titleName } from './skin.js';
 import { dailySeed } from './rng.js';
 import { esc, iniText, listRows, miniRows } from './ui.js';
 import { LEVELS, levelId } from './levels.js';
+import { duelLink } from './duel.js';
+import { qrSVG } from './qr.js';
+import { takeHomeOn } from './operator.js';
 
 const POLL_MS = 1500;
 const STALE_MS = 45000;                  // no news for this long: the game window was closed
@@ -45,7 +48,7 @@ export function newLeader(before, after) {
   return level ? { level, entry: after[level] } : null;
 }
 
-export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now(), debug = false }) {
+export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now(), homeUrl = '', debug = false }) {
   const $ = (id) => doc.getElementById(id);
   doc.title = 'LAST SEEN BOARD';          // start-booth finds the window by this name
   doc.body.dataset.mode = 'board';
@@ -53,6 +56,7 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
   $('view').hidden = true;
   const lb = createLeaderboard(storage);
   const stats = createDayStats(storage);
+  let code = { link: '', svg: '' };      // the QR code of the latest run, made once
   const st = { day: null, reads: 9, html: '', live: null, pending: null, leaders: null, banner: null }; // pending: a card whose player is still typing initials
 
   function setHTML(node, html) {         // touch the DOM only when something changed
@@ -90,13 +94,20 @@ export function startBoard({ doc, win, storage, sync, seed, now = () => Date.now
     setHTML($('b-card'), card ? `
       <div class="m-top"><div class="m-ini${card.i ? '' : ' blank'}">${card.i ? esc(card.i) : `${iniText()}<small>TYPE YOUR INITIALS</small>`}</div><div class="m-score">${num(Number(card.s) || 0)}</div></div>
       <div class="m-title">${titleName(card.r)} <em class="badge ${levelId(card.l)}">${LEVELS[levelId(card.l)].name}</em></div>
-      <div class="m-row"><span>TIMING</span><b>${timingText(whole(card.m))}</b></div>
+      ${takeHome(card) || `<div class="m-row"><span>TIMING</span><b>${timingText(whole(card.m))}</b></div>
       <div class="m-row"><span>READ</span><b>${readText(whole(card.d))}</b></div>
-      ${card.b ? `<div class="m-row bait"><span>BAITED</span><b>${whole(card.b)}</b></div>` : ''}` : '<div class="m-none">NO RUNS YET TODAY</div>');
+      ${card.b ? `<div class="m-row bait"><span>BAITED</span><b>${whole(card.b)}</b></div>` : ''}`}` : '<div class="m-none">NO RUNS YET TODAY</div>');
     const d = stats.get(st.day);
     $('b-players').textContent = String(d.players);
     $('b-px').textContent = d.readPx === null ? '-' : String(d.readPx);
     renderLive();
+  }
+
+  // A run with a name can be scanned here while the next fan already plays.
+  function takeHome(card) {
+    const link = takeHomeOn(storage) ? duelLink(card, homeUrl) : '';
+    if (link !== code.link) code = { link, svg: link && qrSVG(link, `QR code: play the clouds of ${card.i}`) };
+    return code.svg && `<div class="m-home">${code.svg}<div><b>TAKE IT HOME</b><span>SCAN IT. SAME CLOUDS ON YOUR PHONE. WHO BEATS ${esc(card.i)}?</span></div></div>`;
   }
 
   // The banner asks for the initials, then shows them for a while. It goes at once when its player skips or walks away,

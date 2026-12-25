@@ -6,7 +6,7 @@ import {
   BENCHMARK_KEY, SCORES_KEY, createLeaderboard, createMemoryStorage,
 } from '../src/leaderboard.js';
 import {
-  benchmarkLabel, cornerGesture, createOperatorPanel, createOperatorSettings, createOperatorStats, toCSV,
+  benchmarkLabel, cornerGesture, createOperatorPanel, createOperatorSettings, createOperatorStats, takeHomeOn, toCSV,
 } from '../src/operator.js';
 import { makeApp, playThrough, tickFor } from './helpers.js';
 import { CARD_DONE } from '../src/config.js';
@@ -14,9 +14,11 @@ import { CARD_DONE } from '../src/config.js';
 test('operator settings survive reload and default to nine reads with sound on', () => {
   const storage = createMemoryStorage();
   const first = createOperatorSettings(storage);
-  assert.deepEqual(first.get(), { soundOn: true, readsPerRun: 9 });
+  assert.deepEqual(first.get(), { soundOn: true, readsPerRun: 9, takeHome: true });
   first.update({ soundOn: false, readsPerRun: 6 });
-  assert.deepEqual(createOperatorSettings(storage).get(), { soundOn: false, readsPerRun: 6 });
+  assert.deepEqual(createOperatorSettings(storage).get(), { soundOn: false, readsPerRun: 6, takeHome: true });
+  first.update({ takeHome: false });
+  assert.equal(takeHomeOn(storage), false);
 });
 
 test('clearing today removes only today rows and preserves all-time entries', () => {
@@ -121,7 +123,7 @@ test('clear confirmation label expires and the next click only re-arms it', () =
     addEventListener: (type, fn) => handlers.set(type, fn),
     removeEventListener: (type) => handlers.delete(type),
   };
-  const nodes = new Map(['op-status', 'op-stats', 'op-benchmark-source', 'op-benchmark-name', 'op-benchmark-timing', 'op-benchmark-read', 'op-benchmark-score', 'op-sound', 'op-skin', 'op-record', 'op-clear-today']
+  const nodes = new Map(['op-status', 'op-stats', 'op-benchmark-source', 'op-benchmark-name', 'op-benchmark-timing', 'op-benchmark-read', 'op-benchmark-score', 'op-sound', 'op-qr', 'op-skin', 'op-record', 'op-clear-today']
     .map((id) => [id, { textContent: '', value: '', disabled: false, dataset: {}, classList: { toggle() {} }, blur() {} }]));
   const button = nodes.get('op-clear-today');
   button.dataset.op = 'clear-today';
@@ -173,7 +175,7 @@ test('opening the operator panel pauses app time; completed score persists befor
     removeEventListener() {},
     focus() {},
   };
-  const controls = new Map(['op-status', 'op-stats', 'op-benchmark-source', 'op-benchmark-name', 'op-benchmark-timing', 'op-benchmark-read', 'op-benchmark-score', 'op-sound', 'op-skin', 'op-record', 'op-clear-today']
+  const controls = new Map(['op-status', 'op-stats', 'op-benchmark-source', 'op-benchmark-name', 'op-benchmark-timing', 'op-benchmark-read', 'op-benchmark-score', 'op-sound', 'op-qr', 'op-skin', 'op-record', 'op-clear-today']
     .map((id) => [id, { textContent: '', value: '', disabled: false }]));
   const doc = { getElementById: (id) => id === 'operator' ? panel : controls.get(id) };
   const operator = createOperatorPanel({

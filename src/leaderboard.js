@@ -170,7 +170,7 @@ export function createMemoryStorage() {
 }
 
 // Entry: l level, i initials, s score, r title key, m average ms off the beat (minus = early), d average px off,
-// b times baited, n reads in the run (left out for nine), seed = the day, t time. m and d are null for a player without a shot or without a shot on time.
+// b times baited, n reads in the run (left out for nine), seed = the day, k = the seed of this run (for the take-home link), t time. m and d are null for a player without a shot or without a shot on time.
 const validEntry = (e) => e && typeof e.i === 'string' && Number.isFinite(e.s) && Number.isFinite(e.t);
 
 export function createLeaderboard(storage, { onStorageError = null } = {}) {
@@ -202,12 +202,12 @@ export function createLeaderboard(storage, { onStorageError = null } = {}) {
     latest(seed, held = () => false) {
       return load().reduce((a, e) => (e.seed === seed && (!a || e.t >= a.t) && !held(e) ? e : a), null);
     },
-    add({ initials, anonymous = false, score, title, titleText = '', timingMs = null, readPx = null, baited = 0, reads = 9, seed, level = 'normal', t = Date.now() }) {
+    add({ initials, anonymous = false, score, title, titleText = '', timingMs = null, readPx = null, baited = 0, reads = 9, seed, run = '', level = 'normal', t = Date.now() }) {
       if (!anonymous && !isAllowedInitials(initials)) return null;
       const entry = {
         l: levelId(level), i: anonymous ? '---' : initials, anonymous: !!anonymous, s: Math.max(0, Math.round(score)), r: title,
         ...(titleText ? { titleText: String(titleText) } : {}), m: timingMs, d: readPx, b: baited, ...(reads === 6 ? { n: 6 } : {}),
-        seed: String(seed), t, id: `${t}-${Math.random().toString(36).slice(2, 8)}`,
+        seed: String(seed), ...(run ? { k: String(run) } : {}), t, id: `${t}-${Math.random().toString(36).slice(2, 8)}`,
       };
       persist(pruneEntries([...load(), entry], entry));
       return entry;
