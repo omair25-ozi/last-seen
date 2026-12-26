@@ -1,5 +1,5 @@
 {
-  "output": "last-seen-contest-v2-draft.mp4",
+  "output": "last-seen-contest-v3-draft.mp4",
   "music": "title",
   "scenes": [
     {
@@ -143,6 +143,89 @@
       ]
     },
     {
+      "id": "home",
+      "caption": "Take it home: your run becomes a code.",
+      "parts": [
+        {
+          "clip": "booth",
+          "at": "entry:AAA",
+          "from": 2.2,
+          "dur": 3.4,
+          "crop": [
+            704,
+            396,
+            1216,
+            549
+          ]
+        }
+      ]
+    },
+    {
+      "id": "home-scan",
+      "caption": "Scan it: your phone gets the same nine clouds.",
+      "parts": [
+        {
+          "clip": "phoneup",
+          "at": "start",
+          "from": 1.0,
+          "dur": 3.6,
+          "phone": "up",
+          "x": 1160,
+          "words": [
+            {
+              "text": "NO APP.",
+              "x": 300,
+              "y": 230,
+              "size": 120,
+              "font": "heavy",
+              "color": "FFB25A"
+            },
+            {
+              "text": "No sign-up, no download.",
+              "x": 300,
+              "y": 400,
+              "size": 64,
+              "in": 0.5
+            },
+            {
+              "text": "One name to beat.",
+              "x": 300,
+              "y": 500,
+              "size": 64,
+              "in": 1.1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "home-play",
+      "caption": "A duel with a friend, wherever they are.",
+      "parts": [
+        {
+          "clip": "phone",
+          "at": "read:8",
+          "from": 2.0,
+          "dur": 5.3,
+          "phone": "wide"
+        },
+        {
+          "clip": "phone",
+          "at": "mode:card",
+          "from": 3.5,
+          "dur": 2.1,
+          "phone": "wide"
+        },
+        {
+          "clip": "phone",
+          "at": "mode:card",
+          "from": 8.6,
+          "dur": 2.4,
+          "phone": "wide"
+        }
+      ]
+    },
+    {
       "id": "board",
       "caption": "Works offline and resets itself. About 80 s a run.",
       "parts": [
@@ -169,7 +252,7 @@
           "clip": "panel",
           "at": "mark:easy",
           "from": -1.2,
-          "dur": 4.9
+          "dur": 4.2
         }
       ]
     },
@@ -181,7 +264,7 @@
           "clip": "seed",
           "at": "start",
           "from": 1.5,
-          "dur": 4,
+          "dur": 3.4,
           "zoom": true
         }
       ]
@@ -200,7 +283,7 @@
           "clip": "panel",
           "at": "mark:play",
           "from": -0.4,
-          "dur": 6.6
+          "dur": 4.8
         }
       ]
     },
@@ -259,7 +342,7 @@
       "caption": "Tuned with simulated players.",
       "parts": [
         {
-          "dur": 9,
+          "dur": 8,
           "card": [
             {
               "text": "SCORE, % OF THE BEST POSSIBLE",
@@ -332,7 +415,7 @@
               "color": "9BE4FF"
             },
             {
-              "text": "122 of 122 tests pass",
+              "text": "138 of 138 tests pass",
               "x": 1120,
               "y": 250,
               "size": 60,
@@ -369,39 +452,76 @@
       "caption": "Play it: omair25-ozi.github.io/last-seen",
       "parts": [
         {
-          "dur": 7,
+          "dur": 9,
           "card": [
             {
               "text": "LAST SEEN",
-              "y": 190,
-              "size": 210,
+              "x": 150,
+              "y": 140,
+              "size": 170,
               "font": "heavy",
               "color": "D8F1FF"
             },
             {
               "text": "Where are they NOW?",
-              "y": 450,
-              "size": 70,
+              "x": 150,
+              "y": 350,
+              "size": 62,
               "color": "9BE4FF"
             },
             {
               "text": "Code: github.com/omair25-ozi/last-seen",
-              "y": 590,
-              "size": 48
+              "x": 150,
+              "y": 500,
+              "size": 42
             },
             {
-              "text": "Gameplay in this video: the game's own simulated players. Sound: the game's own.",
-              "y": 730,
-              "size": 32,
+              "text": "Gameplay in this video: the game's own simulated players.",
+              "x": 150,
+              "y": 690,
+              "size": 30,
+              "color": "A9B8D6"
+            },
+            {
+              "text": "Sound: the game's own. Phone: a phone-sized browser window.",
+              "x": 150,
+              "y": 735,
+              "size": 30,
               "color": "A9B8D6"
             },
             {
               "text": "Fan-made booth game. Not affiliated with or endorsed by Cloud9 or JetBrains.",
+              "x": 150,
               "y": 780,
-              "size": 32,
+              "size": 30,
               "color": "A9B8D6"
+            },
+            {
+              "text": "YOUR TURN: PAUSE AND SCAN",
+              "x": 1210,
+              "y": 605,
+              "size": 40,
+              "color": "FFB25A"
+            },
+            {
+              "text": "You have just seen 6 of these 9 clouds.",
+              "x": 1210,
+              "y": 665,
+              "size": 32
+            },
+            {
+              "text": "Beat BOT: 4,484 points.",
+              "x": 1210,
+              "y": 710,
+              "size": 32
             }
-          ]
+          ],
+          "qr": {
+            "link": "https://omair25-ozi.github.io/last-seen/#vs=BOT.4484.n9.v1941",
+            "x": 1270,
+            "y": 130,
+            "size": 440
+          }
         }
       ]
     }

@@ -1,9 +1,10 @@
 // Records the raw clips for the contest video from the built game, dist/last-seen.html (nothing in the game is changed).
-//   node video/record.mjs [title|pro|first|booth|panel|seed ...]      no name = all of them
+//   node video/record.mjs [title|pro|first|booth|panel|seed|home ...]      no name = all of them
 // Starts its own headless Chrome with a new empty profile in the temp folder and with the network switched off.
 // - Game pictures and sound: the game's own clip recorder (1920 x 1080 webm).
 // - The operator panel and the level buttons: the browser's screencast, because the clip recorder does not paint the
 //   panel or a mouse pointer. The sound of those two clips still comes from the clip recorder.
+// - home: the take-home duel. The link of the run in the booth clip is opened on a phone-sized page, first upright, then wide.
 // - The player is one of the game's own simulated players (src/bots.js), aiming and clicking through mouse events in
 //   real time. ?autobot=N is not used: it runs many times faster than real time, without sound, with a chart on top.
 // Every clip gets a .json next to it with the time of each game event, so make-video.mjs can cut on events.
@@ -69,7 +70,11 @@ function helpers() {
   if (!L) return;
   const { app } = L;
   const log = (type, x = {}) => v.ev.push({ t: +((performance.now() - v.t0) / 1000).toFixed(3), type, ...x });
-  const fire = (type, x, y) => canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0, isPrimary: true, pointerType: 'mouse' }));
+  const phone = matchMedia('(pointer: coarse)').matches;
+  const fire = (type, x, y) => {
+    const { scale, ox, oy } = L.renderer;    // the bot thinks in 1920 x 1080; on a phone the stage is smaller
+    canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x * scale + ox, clientY: y * scale + oy, button: 0, isPrimary: true, pointerType: phone ? 'touch' : 'mouse' }));
+  };
   v.start = () => { v.ev.length = 0; L.recorder.start(); v.t0 = performance.now(); v.epoch = Date.now(); };
   v.stop = () => { L.recorder.stop(); return { epoch: v.epoch, events: v.ev, report: app.report && { ...app.report, reads: undefined } }; };
   // Finished sample runs before the cameras roll, so the board is not empty. Same game code, no drawing.
@@ -105,7 +110,7 @@ function helpers() {
     if (!v.bot || app.mode !== 'play' || app.paused) return;
     v.bot.act();
     const c = v.bot ? v.bot.cursor : null;
-    if (c && (c.x !== x || c.y !== y)) { ({ x, y } = c); fire('pointermove', x, y); }
+    if (!phone && c && (c.x !== x || c.y !== y)) { ({ x, y } = c); fire('pointermove', x, y); }
   })();
   v.frames = () => frames;
 }
@@ -127,7 +132,18 @@ function pointer() {
   window.__pointer = d;
 }
 
-async function page(query) {
+// A ring where a finger touches the phone.
+function finger() {
+  document.getElementById('rec-dot').style.display = 'none';
+  document.addEventListener('pointerdown', (e) => {
+    const r = document.createElement('i');
+    r.style.cssText = `position:fixed;z-index:99998;pointer-events:none;left:${e.clientX - 26}px;top:${e.clientY - 26}px;width:46px;height:46px;border:3px solid #fff;border-radius:50%;background:rgba(255,255,255,.25)`;
+    document.body.append(r);
+    r.animate([{ transform: 'scale(.5)', opacity: 1 }, { transform: 'scale(1.15)', opacity: 0 }], 420).onfinish = () => r.remove();
+  }, true);
+}
+
+async function page(query, { w = 1920, h = 1080, scale = 1, phone = false } = {}) {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank', newWindow: true, width: 1920, height: 1080 });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const call = (m, p) => send(m, p, sessionId);
@@ -138,7 +154,8 @@ async function page(query) {
   };
   await call('Page.enable');
   await call('Runtime.enable');
-  await call('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+  await call('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: scale, mobile: phone });
+  if (phone) await call('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   const loaded = new Promise((ok) => { const fn = (m) => { if (m.sessionId === sessionId && m.method === 'Page.loadEventFired') { listeners.delete(fn); ok(); } }; listeners.add(fn); });
   listeners.add((m) => { if (m.sessionId === sessionId && m.method === 'Runtime.exceptionThrown') console.log('PAGE ERROR', m.params.exceptionDetails.exception?.description); });
   await call('Page.navigate', { url: GAME + query });
@@ -146,7 +163,7 @@ async function page(query) {
   await run(`(${helpers})()`);
   const mouse = (type, x, y) => call('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 });
   const p = {
-    sessionId, call, run, at: { x: 960, y: 540 },
+    sessionId, call, run, at: { x: w / 2, y: h / 2 },
     async key(key, code, keyCode, modifiers = 0) {
       const text = key.length === 1 && !modifiers ? key : undefined;
       await call('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: keyCode, modifiers, text });
@@ -204,7 +221,7 @@ function renameOver(from, to) {
 }
 
 // Browser screencast -> mp4 at 60 fps, using the real time of every frame.
-async function screencast(p, name) {
+async function screencast(p, name, size = '1920:1080') {
   const dir = join(temp, name);
   mkdirSync(dir);
   const frames = [];
@@ -223,7 +240,7 @@ async function screencast(p, name) {
     listeners.delete(fn);
     const list = frames.map((f, i) => `file '${f.file}'\nduration ${Math.max(0.001, (frames[i + 1]?.t ?? end) - f.t).toFixed(4)}`).join('\n');
     writeFileSync(join(dir, 'list.txt'), `${list}\nfile '${frames.at(-1).file}'\n`);
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-i', 'list.txt', '-vf', 'fps=60,scale=1920:1080:flags=lanczos,format=yuv420p', '-c:v', 'libx264', '-crf', '14', '-preset', 'veryfast', join(RAW, `${name}.mp4`)], { cwd: dir });
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-i', 'list.txt', '-vf', `fps=60,scale=${size}:flags=lanczos,format=yuv420p`, '-c:v', 'libx264', '-crf', '14', '-preset', 'veryfast', join(RAW, `${name}.mp4`)], { cwd: dir });
     console.log(`${name}: screencast ${frames.length} frames in ${(end - frames[0].t).toFixed(1)} s`);
     return frames[0].t * 1000;             // when the picture starts, for the sound
   };
@@ -277,6 +294,9 @@ const SHOTS = {
     await wait(300);
     await p.key('Enter', 'Enter', 13);
     await wait(5000);
+    const link = await p.run('(() => { const e = __lastSeen.app.entry.saved; return `${e.i}.${e.s}.${e.l[0]}${e.n === 6 ? 6 : 9}.${e.k.replaceAll("#", "~")}`; })()');
+    writeFileSync(join(RAW, 'booth-link.txt'), link);
+    console.log('take-home code', link);
     await p.until('__lastSeen.app.mode === "attract"', 40000); // the game resets itself
     await wait(5000);
     await p.save('booth');
@@ -318,6 +338,44 @@ const SHOTS = {
     writeFileSync(join(RAW, 'panel.json'), JSON.stringify({ ...meta, picture: epoch, marks }, null, 1));
     await p.close();
   },
+  // The code of the booth run on a phone: the upright start screen, then the duel on the same clouds.
+  async home() {
+    const link = readFileSync(join(RAW, 'booth-link.txt'), 'utf8').trim();
+    const [, target, , ...rest] = link.split('.');
+    const seed = rest.join('.').replaceAll('~', '#');
+    const names = Array.from({ length: 160 }, (_, i) => 'K' + 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(i / 24)] + 'ABCDEFGHJKLMNPQRSTUVWXYZ'[i % 24]);
+    const t = await page(`?debug=1&seed=${encodeURIComponent(seed)}`);
+    const all = await t.run(`__video.sample(${JSON.stringify(names.map((n) => [n, PRO, 'normal']))})`);
+    await t.close();
+    const good = all.filter((x) => x.score > +target + 40).sort((a, b) => a.score - b.score);
+    console.log(`${all.length} simulated tries on the same clouds, ${good.length} beat ${target}:`, good.slice(0, 8).map((x) => `${x.name} ${x.score}`).join(', '));
+    const u = await page(`?debug=1#vs=${link}`, { w: 390, h: 844, scale: 2, phone: true });
+    await u.run(`(${finger})()`);
+    await u.key('Shift', 'ShiftLeft', 16);
+    const stopU = await screencast(u, 'phoneup', '780:1688');
+    await wait(4200);
+    const b = await u.center('#up-play');
+    await u.run(`document.getElementById('up-play').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: ${b.x}, clientY: ${b.y} }))`);
+    await wait(900);
+    writeFileSync(join(RAW, 'phoneup.json'), JSON.stringify({ epoch: await stopU() }));
+    await u.close();
+    const p = await page(`?debug=1#vs=${link}`, { w: 844, h: 390, scale: 2, phone: true });
+    await p.run(`(${finger})()`);
+    await bot(p, PRO, process.env.WINNER || (good[Math.min(2, good.length - 1)] || all[0]).name);
+    await p.record();
+    await wait(1500);
+    const c = await p.center('.cta');
+    await p.run(`document.querySelector('.cta').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: ${c.x}, clientY: ${c.y} }))`);
+    await p.click(c.x, c.y);
+    await p.until('__lastSeen.app.cardReady', 150000);
+    await wait(600);
+    for (const k of 'YOU') { await p.run(`__lastSeen.app.typeLetter('${k}')`); await wait(350); }
+    await p.run('__lastSeen.app.submitInitials()');
+    await wait(5000);
+    const meta = await p.save('phone');   // the clip recorder's 1920 x 1080 picture: the screencast of a phone page has only 844 x 390 points
+    console.log('duel:', target, 'against', meta.report && meta.report.score, JSON.stringify(meta.report && meta.report.duel));
+    await p.close();
+  },
   // The board of one fixed seed: everybody gets the same nine reads.
   async seed() {
     const p = await page('?debug=1&seed=FINALS');
@@ -335,7 +393,7 @@ const SHOTS = {
 
 try {
   const names = process.argv.slice(2);
-  for (const n of names.length ? names : ['title', 'pro', 'first', 'booth', 'panel', 'seed']) await SHOTS[n]();
+  for (const n of names.length ? names : ['title', 'pro', 'first', 'booth', 'panel', 'seed', 'home']) await SHOTS[n]();
 } finally {
   await send('Browser.close').catch(() => {});
   await wait(1500);

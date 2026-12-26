@@ -1,5 +1,19 @@
 # Build log
 
+## Contest video for v3.6: 26 Dec 2026
+
+Made with Claude Code in the Claude desktop app, outside WebStorm, while Omair was away. He has not seen it yet. Not uploaded anywhere.
+
+- New scenes, 17 s: the code on the card, the upright phone with the score to beat, the end of the duel, the result. New end card with a code
+  that starts the clouds of the `pro` clip. `video/README.md` says which clip comes from which version.
+- The duel in the film is a real run of the game, played by a simulated pro: 12,624 against 12,544. For the film 160 simulated runs were tried on
+  these clouds first; 8 of them beat the booth run, and one of those was recorded. So the win is real, but picked.
+- The phone is a drawing around a phone-sized browser window. No real phone was filmed.
+- The game was not changed.
+
+Checks: 2:54 long, 1920 x 1080, 60 fps, -16.1 LUFS, peak -2.2 dBFS, no black gap or silence. Both codes were read with OpenCV from frames of the
+finished film, also at 854 x 480. `node --test`: 138 tests passed. Not checked: the sound by ear, a real camera on a real screen.
+
 ## v3.6 after a cold review: 25 Dec 2026, evening
 
 Made with Claude Code in the Claude desktop app, outside WebStorm, on the same branch. A second Claude agent that had not built v3.6 got it with

@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { encodeQR, QUIET } from '../src/qr.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BUILD = join(HERE, 'build');
@@ -69,6 +70,17 @@ function captionBand(caption) {
   ];
 }
 
+// A clip from a phone-sized page, shown inside a phone (own drawing in stills/). [screen w, h, picture x, y of the frame file]
+const PHONES = { wide: { w: 1312, h: 738, edge: 86 }, up: { w: 370, h: 800, edge: 76 } };
+// A QR code made by the game's own encoder, as a grey picture for ffmpeg.
+function qrPicture(link, name) {
+  const m = encodeQR(link), n = m.length + QUIET * 2, k = 12;
+  const px = Buffer.alloc(n * k * n * k, 255);
+  for (let y = 0; y < n * k; y++) for (let x = 0; x < n * k; x++) if (m[Math.floor(y / k) - QUIET]?.[Math.floor(x / k) - QUIET]) px[y * n * k + x] = 8;
+  writeFileSync(join(BUILD, name), Buffer.concat([Buffer.from(`P5\n${n * k} ${n * k}\n255\n`), px]));
+  return name;
+}
+
 // ---------- one part ----------
 let bed = 8;                                                // cards and stills take the title music, one after another
 async function renderPart(scene, part, i, last, musicAt) {
@@ -80,17 +92,27 @@ async function renderPart(scene, part, i, last, musicAt) {
   const caption = captionBand(scene.caption);
   const canvas = `pad=1920:1080:${PIC.x}:0:color=${NAVY}`;
   const slowZoom = `scale=3840:-2:flags=bicubic,zoompan=z='1+0.05*on/${Math.round(dur * FPS)}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/3':d=1:s=${PIC.w}x${PIC.h}:fps=${FPS}`;
-  if (part.clip) {
+  if (part.phone) {
+    const f = PHONES[part.phone], when = moment(part), x = part.x ?? (1920 - f.w) / 2, y = (900 - f.h) / 2;
+    const heard = part.clip === 'phone' ? 'phone' : plan.music;
+    inputs.push('-f', 'lavfi', '-t', dur + 1, '-i', `gradients=s=1920x1080:r=${FPS}:c0=0x050B1E:c1=0x0C2C66:c2=0x061433:n=3:speed=0.012:seed=7`,
+      '-i', isCast(part.clip) ? join(RAW, `${part.clip}.mp4`) : sound(part.clip), '-i', join(HERE, 'stills', `phone-${part.phone}.png`), '-i', sound(heard));
+    if (part.clip === 'phone') soundFrom = when.sound;
+    graph.push(`[1:v]fps=${FPS},${cut('', when.picture, dur)},scale=${f.w}:${f.h}:flags=lanczos,setsar=1[pic]`,
+      `[0:v]setsar=1[bg]`, `[bg][pic]overlay=${x}:${y}[a1]`, `[a1][2:v]overlay=${x - f.edge}:${y - f.edge}[base]`,
+      `[base]${[...(part.words || []).map((l) => text(l.text, { ...l, from: l.in || 0 })), ...caption].join(',')}[v0]`);
+  } else if (part.clip) {
     const when = moment(part);
     const voice = part.clip === 'board' ? 'booth' : part.clip;
     const silent = part.clip === 'seed';                    // the second screen has no sound of its own
     inputs.push('-i', isCast(part.clip) ? join(RAW, `${part.clip}.mp4`) : sound(part.clip), '-i', sound(silent ? plan.music : voice));
     soundFrom = silent ? musicAt : when.sound;
-    graph.push(`[0:v]fps=${FPS},${cut('', when.picture, dur)},${part.zoom ? slowZoom : `scale=${PIC.w}:${PIC.h}:flags=lanczos`},setsar=1,${canvas},${caption.join(',')}[v0]`);
+    graph.push(`[0:v]fps=${FPS},${cut('', when.picture, dur)},${part.crop ? `crop=${part.crop.join(':')},` : ''}${part.zoom ? slowZoom : `scale=${PIC.w}:${PIC.h}:flags=lanczos`},setsar=1,${canvas},${caption.join(',')}[v0]`);
   } else {
     const still = part.still && ['.png', '.jpg'].map((e) => join(HERE, 'stills', part.still + e)).find(existsSync);
     inputs.push('-f', 'lavfi', '-t', dur + 1, '-i', `gradients=s=1920x1080:r=${FPS}:c0=0x050B1E:c1=0x0C2C66:c2=0x061433:n=3:speed=0.012:seed=7`);
     if (still) inputs.push('-loop', 1, '-framerate', FPS, '-t', dur + 1, '-i', still);
+    if (part.qr) inputs.push('-loop', 1, '-framerate', FPS, '-t', dur + 1, '-i', qrPicture(part.qr.link, `${scene.id}-qr.pgm`));
     inputs.push('-i', sound(plan.music));
     graph.push('[0:v]setsar=1[bg]');     // behind cards and stills: a slowly turning dark blue gradient
     let own = [];
@@ -101,7 +123,7 @@ async function renderPart(scene, part, i, last, musicAt) {
         own = [text('WebStorm still to add', { y: 430, size: 36, color: 'A9B8D6' })];
       }
       if (part.card) own = part.card.map((l) => text(l.text, { ...l, from: l.in || 0 }));
-      graph.push('[bg]null[base]');
+      graph.push(part.qr ? `[1:v]scale=${part.qr.size}:${part.qr.size}:flags=neighbor,format=yuv420p,setsar=1[code];[bg][code]overlay=${part.qr.x}:${part.qr.y}:shortest=1[base]` : '[bg]null[base]');
     }
     graph.push(`[base]${[...own, ...caption].join(',')}[v0]`);
   }
