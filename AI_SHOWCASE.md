@@ -73,7 +73,8 @@ found and fixed (v3.4.1).
 
 **6. A judge who had not built it.** A second Claude agent got v3.5 with one order: judge it like a strict stranger and try to break
 it. It scored the game 7 out of 10 and found faults that 112 passing tests had missed, the worst on the second screen: it showed a
-result before the player had seen it. v3.5.1 fixes them, and 11 new tests run the game and the second screen together.
+result before the player had seen it. v3.5.1 fixes them, and 11 new tests run the game and the second screen together. v3.6, the QR code and the
+phone duel, was reviewed the same way before it went online.
 
 **7. My play-tests decide.** I could not understand the first version of my own game. My note was "i dont understand
 it". That one line changed the design. [DECISIONS.md](DECISIONS.md) keeps these notes in my own words.
@@ -85,7 +86,7 @@ it". That one line changed the design. [DECISIONS.md](DECISIONS.md) keeps these 
 | **WebStorm** | Home of the project: run configurations for tests, build and server, the Git log, the code inspections, and the terminal where v2 and v2.1 were built with Claude Code |
 | **JetBrains Air** | The session tabs where both Junie tasks were sent, followed and approved, and where the changed files were listed |
 | **Junie** | v3.2: operator panel, 6-read runs, crash-safe scores, 12 tests. v3.4: keyboard play, colour-blind marks, inspections, 5 tests |
-| **Claude Code** | Most of the other code. v2 and v2.1 in WebStorm's terminal; v1, v2.2, v3, v3.1, v3.1.1, v3.3, v3.4.1, v3.5 and v3.5.1 outside WebStorm |
+| **Claude Code** | Most of the other code. v2 and v2.1 in WebStorm's terminal; v1, v2.2, v3, v3.1, v3.1.1, v3.3, v3.4.1, v3.5, v3.5.1 and v3.6 outside WebStorm |
 
 The full list, including what was not made with JetBrains tools, is in [docs/JETBRAINS.md](docs/JETBRAINS.md).
 
