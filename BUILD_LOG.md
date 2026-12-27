@@ -37,7 +37,7 @@ the order to break it (about 30 runs in real Chrome). It gave the take-home part
 Checks: `node --test`: 138 tests passed, 6 of them new. Whole duels with simulated taps on an upright phone without full screen (390 x 844 and
 375 x 600: start screen, a tap on the enemy is a hit, letters, share, rematch, new game) and on a wide one (667 x 375 and 915 x 412). The codes
 on the card and on the second screen were read with OpenCV from screenshots at 1920 px and at 60 percent of that size.
-Not checked: a real phone, a real camera, sound on a phone. The game is not online in this version.
+Not checked: a real phone, a real camera, sound on a phone. The game is not online in this version. (It went online on 27 Dec 2026.)
 
 ## v3.6 TAKE IT HOME: 25 Dec 2026
 

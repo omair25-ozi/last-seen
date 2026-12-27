@@ -133,3 +133,9 @@ The code is mostly written by AI coding agents (Claude Code), directed and play-
 - Omair's rule stays: v3.5 goes to `main` only after he has played it.
 - v3.5.1: a cold review found faults on the second screen that every test had missed. Claude chose that a run without a name stands on
   no board. It is the only rule under which the place on the card, the list and the name to beat always agree.
+
+## 25-27 Dec 2026: v3.6 TAKE IT HOME goes live
+- Claude chose and built the QR code, the phone view and the duel while Omair was away. A second Claude agent reviewed it cold, and the
+  faults it found were fixed. The new contest video was made from this version.
+- 27 Dec, about 12:00 IST. Omair: "push 3.6". That covers three things he had been told before: the game on the public page, the new video on
+  his YouTube channel, and the new text, link and picture on Devpost.
